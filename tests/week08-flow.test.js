@@ -4,7 +4,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const flowPath = path.resolve(__dirname, "..", "node-red", "Nhom04_Tuan08_Integrated.json");
+const firmwarePath = path.resolve(__dirname, "..", "SmartHome-IoT-Nhom04", "src", "sketch.ino");
 const flow = JSON.parse(fs.readFileSync(flowPath, "utf8"));
+const firmware = fs.readFileSync(firmwarePath, "utf8");
 const byId = new Map(flow.map((node) => [node.id, node]));
 
 function find(name) {
@@ -22,17 +24,48 @@ function store(initial = {}) {
   };
 }
 
+function fakeClock(start = 1_000_000) {
+  let now = start;
+  let nextId = 1;
+  const timers = [];
+  return {
+    now: () => now,
+    setTimeout(callback, delay) {
+      const timer = { id: nextId++, callback, delay, at: now + delay, fired: false };
+      timers.push(timer);
+      return timer.id;
+    },
+    tick(ms) {
+      now += ms;
+      let fired;
+      do {
+        fired = false;
+        for (const timer of timers) {
+          if (!timer.fired && timer.at <= now) {
+            timer.fired = true;
+            timer.callback();
+            fired = true;
+          }
+        }
+      } while (fired);
+    },
+    timers
+  };
+}
+
 function runFunction(functionNode, msg, options = {}) {
   const context = options.context || store();
   const flowContext = options.flow || store();
   const sent = [];
   const timers = [];
+  const clock = options.clock;
   const runtimeNode = {
     warn: () => {},
     status: () => {},
     send: (messages) => sent.push(messages)
   };
   const fakeSetTimeout = (callback, delay) => {
+    if (clock) return clock.setTimeout(callback, delay);
     timers.push({ callback, delay });
     return timers.length;
   };
@@ -40,8 +73,15 @@ function runFunction(functionNode, msg, options = {}) {
     "msg", "context", "flow", "node", "env", "setTimeout",
     functionNode.func
   );
-  const result = execute(msg, context, flowContext, runtimeNode, store(), fakeSetTimeout);
-  return { result, context, flow: flowContext, sent, timers };
+  const originalNow = Date.now;
+  if (clock) Date.now = clock.now;
+  let result;
+  try {
+    result = execute(msg, context, flowContext, runtimeNode, store(), fakeSetTimeout);
+  } finally {
+    Date.now = originalNow;
+  }
+  return { result, context, flow: flowContext, sent, timers: clock ? clock.timers : timers, clock };
 }
 
 function automationState(overrides = {}) {
@@ -58,6 +98,24 @@ function automationState(overrides = {}) {
     lastAcChangeAt: 0,
     ...overrides
   };
+}
+
+function telemetry(overrides = {}) {
+  return {
+    topic: "iot/nhom04/telemetry",
+    retain: false,
+    payload: {
+      temperature: 28,
+      humidity: 60,
+      ldr: 1000,
+      pir: "HIGH",
+      ...overrides
+    }
+  };
+}
+
+function commands(result) {
+  return result?.[0] ? result[0].map((msg) => msg.payload) : [];
 }
 
 test("JSON có ID duy nhất và mọi dây nối đều hợp lệ", () => {
@@ -255,4 +313,315 @@ test("Dashboard có đủ dữ liệu, mode, điều khiển, cảnh báo và pe
   ]) assert.ok(labels.has(label), `Thiếu trường Dashboard: ${label}`);
   for (const name of ["UI Light ON", "UI Light OFF", "UI AC ON", "UI AC OFF"]) find(name);
   find("Dashboard kết nối / mở lại");
+});
+
+test("firmware giữ đúng GPIO, MQTT contract và không có AUTO cục bộ", () => {
+  for (const [name, pin] of Object.entries({
+    DHTPIN: 4, LDRPIN: 34, PIRPIN: 13, RELAY_LIGHT: 18, RELAY_AC: 19
+  })) assert.match(firmware, new RegExp(`#define\\s+${name}\\s+${pin}\\b`));
+  assert.match(firmware, /broker\.hivemq\.com/);
+  for (const topic of ["telemetry", "status", "command"]) {
+    assert.match(firmware, new RegExp(`iot/nhom04/${topic}`));
+  }
+  assert.match(firmware, /publishMessage\(TOPIC_STATUS, payload, true\)/);
+  assert.match(firmware, /mqtt\.subscribe\(TOPIC_COMMAND\)/);
+  assert.match(firmware, /strcmp\(device, "light"\)/);
+  assert.match(firmware, /strcmp\(device, "ac"\)/);
+  assert.doesNotMatch(firmware, /lightState\s*=\s*hasPerson/);
+  assert.doesNotMatch(firmware, /temperature\s*>\s*30[^;]*acState/s);
+});
+
+test("R1: PIR HIGH và LDR 2001 bật đèn sau BR1", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  assert.deepEqual(commands(runFunction(automation, telemetry({ ldr: 2001 }), { context, clock }).result), []);
+  clock.tick(6000);
+  assert.deepEqual(commands(runFunction(automation, telemetry({ ldr: 2001 }), { context, clock }).result),
+    [{ device: "light", command: "ON" }]);
+});
+
+test("R2: LDR 2000 là sáng và tắt đèn sau BR1", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState({
+    light: "ON", reported: { light: "ON", ac: "OFF" }
+  }) });
+  assert.deepEqual(commands(runFunction(automation, telemetry({ ldr: 2000 }), { context, clock }).result), []);
+  clock.tick(6000);
+  assert.deepEqual(commands(runFunction(automation, telemetry({ ldr: 2000 }), { context, clock }).result),
+    [{ device: "light", command: "OFF" }]);
+});
+
+test("R3/R4 và hysteresis đúng tại 26, 30 và 31°C", () => {
+  const automation = find("Automation + State - Week 08");
+
+  let context = store({ automation: automationState() });
+  assert.deepEqual(commands(runFunction(automation, telemetry({ temperature: 31 }), { context }).result),
+    [{ device: "ac", command: "ON" }]);
+
+  context = store({ automation: automationState({ ac: "ON", reported: { light: "OFF", ac: "ON" } }) });
+  assert.deepEqual(commands(runFunction(automation, telemetry({ temperature: 30 }), { context }).result), []);
+  assert.deepEqual(commands(runFunction(automation, telemetry({ temperature: 27 }), { context }).result), []);
+
+  context = store({ automation: automationState({ ac: "ON", reported: { light: "OFF", ac: "ON" } }) });
+  assert.deepEqual(commands(runFunction(automation, telemetry({ temperature: 26 }), { context }).result),
+    [{ device: "ac", command: "OFF" }]);
+
+  context = store({ automation: automationState() });
+  assert.deepEqual(commands(runFunction(automation, telemetry({ temperature: 30 }), { context }).result), []);
+});
+
+test("R5: PIR LOW yêu cầu AC OFF ngay và Light OFF theo BR1", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState({
+    light: "ON", ac: "ON", reported: { light: "ON", ac: "ON" }
+  }) });
+  const sample = telemetry({ pir: "LOW", ldr: 2500, temperature: 31 });
+  assert.deepEqual(commands(runFunction(automation, sample, { context, clock }).result),
+    [{ device: "ac", command: "OFF" }]);
+  context.get("automation").pending = {};
+  context.get("automation").pendingSince = {};
+  clock.tick(6000);
+  assert.deepEqual(commands(runFunction(automation, sample, { context, clock }).result),
+    [{ device: "light", command: "OFF" }]);
+});
+
+test("BR1 chưa đủ 6 giây không đổi, đúng 6 giây mới đổi", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  const dark = telemetry({ ldr: 2001 });
+  runFunction(automation, dark, { context, clock });
+  clock.tick(5999);
+  assert.deepEqual(commands(runFunction(automation, dark, { context, clock }).result), []);
+  clock.tick(1);
+  assert.deepEqual(commands(runFunction(automation, dark, { context, clock }).result),
+    [{ device: "light", command: "ON" }]);
+});
+
+test("BR1 đặt lại candidate khi điều kiện dao động", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  runFunction(automation, telemetry({ ldr: 2001 }), { context, clock });
+  clock.tick(3000);
+  runFunction(automation, telemetry({ ldr: 2000 }), { context, clock });
+  assert.equal(context.get("automation").lightCandidate, null);
+  clock.tick(3000);
+  runFunction(automation, telemetry({ ldr: 2001 }), { context, clock });
+  clock.tick(5999);
+  assert.deepEqual(commands(runFunction(automation, telemetry({ ldr: 2001 }), { context, clock }).result), []);
+  clock.tick(1);
+  assert.deepEqual(commands(runFunction(automation, telemetry({ ldr: 2001 }), { context, clock }).result),
+    [{ device: "light", command: "ON" }]);
+});
+
+test("gián đoạn telemetry đúng 30 giây làm BR1 đếm lại", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  const dark = telemetry({ ldr: 2001 });
+  runFunction(automation, dark, { context, clock });
+  clock.tick(30000);
+  assert.deepEqual(commands(runFunction(automation, dark, { context, clock }).result), []);
+  clock.tick(5999);
+  assert.deepEqual(commands(runFunction(automation, dark, { context, clock }).result), []);
+  clock.tick(1);
+  assert.deepEqual(commands(runFunction(automation, dark, { context, clock }).result),
+    [{ device: "light", command: "ON" }]);
+});
+
+test("BR2 kiểm tra trước, đúng và sau mốc 10 giây bằng fake clock", () => {
+  const automation = find("Automation + State - Week 08");
+  const offRequest = telemetry({ temperature: 26 });
+
+  for (const [elapsed, shouldSwitch] of [[9999, false], [10000, true], [10001, true]]) {
+    const clock = fakeClock();
+    const context = store({ automation: automationState({
+      ac: "ON",
+      reported: { light: "OFF", ac: "ON" },
+      lastAcChangeAt: clock.now()
+    }) });
+    clock.tick(elapsed);
+    const output = commands(runFunction(automation, offRequest, { context, clock }).result);
+    assert.deepEqual(output, shouldSwitch ? [{ device: "ac", command: "OFF" }] : [],
+      `Sai tại ${elapsed} ms`);
+  }
+});
+
+test("MANUAL không bị telemetry AUTO ghi đè và quay lại AUTO cần mẫu mới", () => {
+  const manager = find("Quản lý chế độ AUTO / MANUAL");
+  const coordinator = find("Lệnh thủ công → MANUAL");
+  const gate = find("AUTO / MANUAL Gate");
+  const automation = find("Automation + State - Week 08");
+  const flowContext = store({ controlMode: "AUTO" });
+  const context = store({ automation: automationState() });
+
+  const manual = runFunction(coordinator,
+    { payload: { device: "light", command: "ON" } }, { flow: flowContext }).result;
+  runFunction(manager, manual[0], { flow: flowContext });
+  runFunction(automation, manual[1], { context });
+  assert.equal(flowContext.get("controlMode"), "MANUAL");
+  assert.equal(runFunction(gate, telemetry({ ldr: 1000 }), { flow: flowContext }).result, null);
+  assert.equal(context.get("automation").light, "ON");
+
+  const modeChange = runFunction(manager,
+    { topic: "control/mode", payload: "AUTO" }, { flow: flowContext }).result[1];
+  runFunction(automation, modeChange, { context });
+  assert.equal(context.get("automation").lastValidTelemetryAt, null);
+  assert.ok(runFunction(gate, telemetry({ ldr: 1000 }), { flow: flowContext }).result);
+});
+
+test("Dashboard reconnect chỉ đồng bộ mode, không tạo sự kiện đổi mode", () => {
+  const manager = find("Quản lý chế độ AUTO / MANUAL");
+  const flowContext = store({ controlMode: "MANUAL" });
+  for (const payload of ["connect", "lost", "client-reconnected", "change"]) {
+    const result = runFunction(manager, { payload }, { flow: flowContext }).result;
+    assert.equal(result[0].payload, "MANUAL");
+    assert.equal(result[1], null);
+    assert.equal(flowContext.get("controlMode"), "MANUAL");
+  }
+});
+
+test("AUTO không phát lại command khi desired đã giống nhau hoặc đang pending", () => {
+  const automation = find("Automation + State - Week 08");
+  const context = store({ automation: automationState() });
+  const hot = telemetry({ temperature: 31 });
+  assert.deepEqual(commands(runFunction(automation, hot, { context }).result),
+    [{ device: "ac", command: "ON" }]);
+  assert.deepEqual(commands(runFunction(automation, hot, { context }).result), []);
+  assert.equal(context.get("automation").pending.ac, "ON");
+});
+
+test("status sai thứ tự hoặc không khớp không được xóa pending", () => {
+  const automation = find("Automation + State - Week 08");
+  const context = store({ automation: automationState({
+    light: "ON",
+    pending: { light: "ON" },
+    pendingSince: { light: 1000 }
+  }) });
+  runFunction(automation, {
+    topic: "iot/nhom04/status", retain: false,
+    payload: { light: "OFF", ac: "OFF" }
+  }, { context });
+  assert.equal(context.get("automation").pending.light, "ON");
+  assert.equal(context.get("automation").reported.light, "OFF");
+  assert.equal(context.get("automation").light, "ON");
+});
+
+test("timeout đúng 10 giây, ACK trễ tạo recovered và không lặp", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  const execution = runFunction(automation, {
+    topic: "control/manual", payload: { device: "light", command: "ON" }
+  }, { context, clock });
+  clock.tick(9999);
+  assert.equal(execution.sent.length, 0);
+  clock.tick(1);
+  assert.equal(execution.sent.length, 1);
+  clock.tick(10000);
+  assert.equal(execution.sent.length, 1);
+
+  const ack = runFunction(automation, {
+    topic: "iot/nhom04/status", retain: false,
+    payload: { light: "ON", ac: "OFF" }
+  }, { context, clock }).result;
+  assert.equal(ack[1].length, 2);
+  assert.equal(ack[1][1].payload.event, "pending_recovered");
+  assert.equal(context.get("automation").pending.light, undefined);
+});
+
+test("command mới thay command cũ và timer cũ không phát cảnh báo", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  const first = runFunction(automation, {
+    topic: "control/manual", payload: { device: "light", command: "ON" }
+  }, { context, clock });
+  clock.tick(1000);
+  const second = runFunction(automation, {
+    topic: "control/manual", payload: { device: "light", command: "OFF" }
+  }, { context, clock });
+  clock.tick(9000);
+  assert.equal(first.sent.length, 0);
+  assert.equal(second.sent.length, 0);
+  clock.tick(1000);
+  assert.equal(first.sent.length, 0);
+  assert.equal(second.sent.length, 1);
+  assert.equal(second.sent[0][1].payload.command, "OFF");
+});
+
+test("telemetry retained, thiếu trường và ngoài phạm vi không sinh command", () => {
+  const automation = find("Automation + State - Week 08");
+  const invalidPayloads = [
+    { temperature: 31, humidity: 60, ldr: 2500 },
+    { temperature: 31, humidity: -1, ldr: 2500, pir: "HIGH" },
+    { temperature: 31, humidity: 101, ldr: 2500, pir: "HIGH" },
+    { temperature: 31, humidity: 60, ldr: -1, pir: "HIGH" },
+    { temperature: 31, humidity: 60, ldr: 4096, pir: "HIGH" },
+    { temperature: 31, humidity: 60, ldr: 2000.5, pir: "HIGH" },
+    { temperature: NaN, humidity: 60, ldr: 2001, pir: "HIGH" },
+    { temperature: Infinity, humidity: 60, ldr: 2001, pir: "HIGH" }
+  ];
+  for (const payload of invalidPayloads) {
+    const context = store({ automation: automationState() });
+    assert.equal(runFunction(automation,
+      { topic: "iot/nhom04/telemetry", retain: false, payload }, { context }).result, null);
+  }
+  const retainedContext = store({ automation: automationState() });
+  assert.equal(runFunction(automation,
+    { ...telemetry({ temperature: 31 }), retain: true }, { context: retainedContext }).result, null);
+});
+
+test("watchdog cảnh báo mất telemetry một lần và báo phục hồi một lần", () => {
+  const watchdog = find("Giám sát timeout telemetry");
+  const context = store();
+  const lost1 = runFunction(watchdog, { payload: "Mất telemetry" }, { context }).result;
+  const lost2 = runFunction(watchdog, { payload: "Mất telemetry" }, { context }).result;
+  assert.match(lost1.payload, /Mất telemetry/);
+  assert.equal(lost2, null);
+  const recovered = runFunction(watchdog, telemetry(), { context }).result;
+  assert.match(recovered.payload, /đã phục hồi/);
+  assert.equal(runFunction(watchdog, telemetry(), { context }).result, null);
+});
+
+test("cảnh báo kiểm tra dữ liệu và kết hợp nhiều điều kiện", () => {
+  const alert = find("Xử lý cảnh báo");
+  const missing = runFunction(alert, { payload: { temperature: 31 } }).result;
+  assert.match(missing.payload, /Thiếu humidity/);
+  assert.match(missing.payload, /Thiếu ldr/);
+  assert.match(missing.payload, /Thiếu pir/);
+
+  const combined = runFunction(alert, telemetry({
+    temperature: 31, ldr: 2001, pir: "HIGH"
+  })).result;
+  assert.match(combined.payload, /Nhiệt độ cao/);
+  assert.match(combined.payload, /môi trường tối/);
+
+  const normal = runFunction(alert, telemetry({
+    temperature: 30, ldr: 2000, pir: "HIGH"
+  })).result;
+  assert.match(normal.payload, /Bình thường/);
+});
+
+test("pending formatter ưu tiên timeout, recovered và chống thông báo trùng", () => {
+  const formatter = find("Hiển thị xác nhận lệnh");
+  const context = store();
+  const waiting = runFunction(formatter, {
+    payload: { pending: { light: "ON", ac: "OFF" } }
+  }, { context }).result;
+  assert.match(waiting.payload, /light ON/);
+  assert.match(waiting.payload, /ac OFF/);
+  assert.equal(runFunction(formatter, {
+    payload: { pending: { light: "ON", ac: "OFF" } }
+  }, { context }).result, null);
+  assert.match(runFunction(formatter, {
+    payload: { event: "pending_timeout", device: "light", command: "ON" }
+  }, { context }).result.payload, /Chưa xác nhận/);
+  assert.match(runFunction(formatter, {
+    payload: { event: "pending_recovered", device: "light", confirmedState: "ON" }
+  }, { context }).result.payload, /xác nhận muộn/);
 });
