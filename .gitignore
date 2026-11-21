@@ -1,0 +1,46 @@
+# PlatformIO and firmware build outputs
+**/.pio/
+*.bin
+*.elf
+*.hex
+*.map
+
+# JavaScript dependencies
+**/node_modules/
+
+# Runtime logs
+*.log
+logs/
+**/logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Temporary files and caches
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.cache/
+**/.cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+secrets.yaml
+secrets.yml
+auth.json

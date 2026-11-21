@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "author": "Nhom 04",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 50, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "top": -172.5,
+      "left": 23.4,
+      "attrs": { "temperature": "31" }
+    },
+    { "type": "wokwi-photoresistor-sensor", "id": "ldr", "top": -25.6, "left": -268, "attrs": {} },
+    {
+      "type": "wokwi-pir-motion-sensor",
+      "id": "pir",
+      "top": 80.8,
+      "left": -237.78,
+      "attrs": { "delayTime": "300" }
+    },
+    { "type": "wokwi-relay-module", "id": "relay_light", "top": 19.4, "left": 259.2, "attrs": {} },
+    { "type": "wokwi-relay-module", "id": "relay_ac", "top": 297.8, "left": 268.8, "attrs": {} },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_light",
+      "top": 51.95,
+      "left": 460.8,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_light",
+      "top": 6,
+      "left": 579.8,
+      "attrs": { "color": "yellow", "label": "LIGHT" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_ac",
+      "top": 330.35,
+      "left": 451.2,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_ac",
+      "top": 274.8,
+      "left": 579.8,
+      "attrs": { "color": "blue", "label": "AC" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+    [ "esp:GND", "dht:GND", "black", [ "v-20", "h-110" ] ],
+    [ "esp:GND", "ldr:GND", "black", [ "v30", "h-170" ] ],
+    [ "esp:GND", "pir:GND", "black", [ "v-50", "h90" ] ],
+    [ "esp:GND", "relay_light:GND", "black", [ "h50" ] ],
+    [ "esp:GND", "relay_ac:GND", "black", [ "h50" ] ],
+    [ "led_light:K", "esp:GND", "black", [ "v40", "h-400" ] ],
+    [ "led_ac:K", "esp:GND", "black", [ "v40", "h-400" ] ],
+    [ "relay_ac:NO", "r_ac:1", "green", [ "h0" ] ],
+    [ "ldr:VCC", "esp:3V3", "magenta", [ "h230.4", "v220.8" ] ],
+    [ "ldr:AO", "esp:D34", "green", [ "h28.8", "v95.4" ] ],
+    [ "pir:VCC", "esp:VIN", "red", [ "v67.2", "h172.8", "v-28.8" ] ],
+    [ "pir:OUT", "esp:D13", "green", [ "v0" ] ],
+    [ "dht:VCC", "esp:VIN", "red", [ "v96", "h-67.2", "v172.8" ] ],
+    [ "dht:SDA", "esp:D4", "green", [ "v96", "h76.9", "v134.4" ] ],
+    [ "relay_light:NO", "r_light:1", "green", [ "h0" ] ],
+    [ "relay_light:VCC", "esp:VIN", "red", [ "h-96", "v220.8", "h-172.8", "v-48" ] ],
+    [ "relay_light:GND", "esp:GND.1", "black", [ "h-76.8", "v153.2" ] ],
+    [ "relay_light:IN", "esp:D18", "green", [ "h-67.2", "v76.6" ] ],
+    [ "relay_light:COM", "esp:VIN", "green", [ "h49.2", "v219.4", "h-441.6", "v-57.6" ] ],
+    [ "relay_ac:VCC", "esp:VIN", "red", [ "h-307.2", "v-115.2" ] ],
+    [ "relay_ac:GND", "esp:GND.1", "black", [ "h-67.2", "v-125.2" ] ],
+    [ "relay_ac:IN", "esp:D19", "green", [ "h-38.4", "v-221" ] ],
+    [ "relay_ac:COM", "esp:VIN", "green", [ "h39.6", "v-49.4", "h-470.4", "v-67.2" ] ],
+    [ "led_light:A", "r_light:2", "green", [ "v0" ] ],
+    [ "led_light:C", "esp:GND.1", "black", [ "v0" ] ],
+    [ "led_ac:A", "r_ac:2", "green", [ "v0" ] ],
+    [ "led_ac:C", "esp:GND.1", "black", [ "v9.6", "h-76.4", "v-124.8" ] ]
+  ],
+  "dependencies": {}
+}
