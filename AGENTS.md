@@ -23,7 +23,8 @@ ESP32 → MQTT → Node-RED → Dashboard
 - Cấu hình PlatformIO: `SmartHome-IoT-Nhom04/platformio.ini`.
 - Sơ đồ Wokwi: `SmartHome-IoT-Nhom04/diagram.json`.
 - Cấu hình Wokwi VS Code: `SmartHome-IoT-Nhom04/wokwi.toml`.
-- Flow Node-RED chính: `node-red/Nhom04_Tuan07_Integrated_Improved.json`.
+- Flow Node-RED chính từ tuần 08: `node-red/Nhom04_Tuan08_Integrated.json`.
+- `node-red/Nhom04_Tuan07_Integrated_Improved.json` là bản lịch sử tuần 07, không sửa khi phát triển tuần 08 trở đi.
 - Thư mục `esp32/` là bản Wokwi cũ, chỉ giữ làm lịch sử; không dùng làm firmware chính và không sửa đồng bộ theo firmware hiện hành.
 - Thư mục `backups/` chứa bản lưu lịch sử, không dùng làm nguồn triển khai mặc định.
 

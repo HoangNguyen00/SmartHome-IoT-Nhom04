@@ -26,7 +26,8 @@ DoAn_IoT/
 │   ├── platformio.ini           # Board, framework và thư viện
 │   └── wokwi.toml               # Đường dẫn firmware cho Wokwi VS Code
 ├── node-red/
-│   └── Nhom04_Tuan07_Integrated_Improved.json  # Flow Node-RED chính
+│   ├── Nhom04_Tuan08_Integrated.json           # Flow Node-RED chính từ tuần 08
+│   └── Nhom04_Tuan07_Integrated_Improved.json  # Bản lịch sử tuần 07
 ├── esp32/                       # Bản Wokwi cũ, chỉ lưu lịch sử
 ├── backups/                     # Các bản sao lưu lịch sử
 ├── tests/                       # Tài nguyên kiểm thử của đồ án
@@ -87,11 +88,17 @@ Sau đó:
 
 1. Mở Node-RED Editor tại `http://localhost:1880`.
 2. Cài `@flowfuse/node-red-dashboard` trong **Manage palette** nếu môi trường chưa có.
-3. Import file `node-red/Nhom04_Tuan07_Integrated_Improved.json`.
+3. Import file `node-red/Nhom04_Tuan08_Integrated.json`.
 4. Kiểm tra broker, topic và các node trước khi chọn **Deploy**.
 5. Mở Dashboard tại `http://localhost:1880/dashboard/smart-home`.
 
 Việc import/deploy có thể thay đổi môi trường Node-RED đang chạy. Chỉ thực hiện khi đã chọn đúng instance và đã sao lưu flow cần thiết.
+
+Kiểm tra tĩnh flow tuần 08 và state machine mà không import/deploy Node-RED:
+
+```powershell
+node --test tests/week08-flow.test.js
+```
 
 ## MQTT
 
