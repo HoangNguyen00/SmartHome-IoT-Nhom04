@@ -7,6 +7,13 @@
 
 # JavaScript dependencies
 **/node_modules/
+**/.runtime/
+node-red/*_cred.json
+node-red/.flows*.backup
+artifacts/
+coverage/
+test-results/
+playwright-report/
 
 # Runtime logs
 *.log

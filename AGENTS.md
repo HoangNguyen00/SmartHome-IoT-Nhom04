@@ -1,53 +1,20 @@
 # Hướng dẫn phát triển Smart Home IoT – Nhóm 04
 
-## Phạm vi đề tài
+Đề tài điều khiển hai thiết bị `light` và `ac`. ESP32 đọc DHT22, LDR, PIR, publish telemetry, nhận command, điều khiển relay và publish status. Node-RED là nơi duy nhất quyết định AUTO/MANUAL; không đưa AUTO vào ESP32 hoặc mở rộng nghiệp vụ khi chưa được yêu cầu.
 
-Đồ án xây dựng hệ thống nhà thông minh điều khiển hai thiết bị: `light` (đèn) và `ac` (máy lạnh). Không thêm thiết bị hoặc tính năng ngoài yêu cầu môn học nếu chưa có yêu cầu rõ ràng.
+## Nguồn chính và tổ chức
 
-Kiến trúc hệ thống:
+- Firmware: `firmware/esp32/src/sketch.ino`; PlatformIO, Wokwi và sơ đồ ở cùng thư mục `firmware/esp32/`.
+- Flow triển khai: `node-red/flows.json`; Node-RED và Dashboard dùng dependency cục bộ, runtime ở `node-red/.runtime/`.
+- Test: `tests/unit/flow.test.js`; tài liệu kỹ thuật: `docs/`.
+- `esp32/`, `backups/` và flow tuần 07 là lịch sử, không dùng làm nguồn triển khai và không sửa tùy tiện.
 
-```text
-ESP32 → MQTT → Node-RED → Dashboard
-  ↑         command         │
-  └─────────────────────────┘
-```
+Giữ ESP32 DevKit V1 và GPIO: DHT22 4, LDR 34, PIR 13, relay đèn 18, relay máy lạnh 19. Giữ broker `broker.hivemq.com:1883`, topic `iot/nhom04/telemetry`, `iot/nhom04/command`, `iot/nhom04/status` và hợp đồng JSON, `ON`/`OFF`, `HIGH`/`LOW`. Không thay ngưỡng, quy tắc hoặc kiến trúc ngoài yêu cầu.
 
-- ESP32 đọc DHT22, LDR, PIR; publish telemetry; nhận MQTT command; điều khiển relay; publish status.
-- ESP32 không tự xử lý logic AUTO.
-- Node-RED là nơi duy nhất quyết định chế độ AUTO/MANUAL và phát lệnh điều khiển.
-- Dashboard hiển thị dữ liệu, trạng thái và cung cấp thao tác điều khiển phù hợp với chế độ hiện tại.
+Dùng tên kỹ thuật rõ nghĩa, UTF-8 và tiếng Việt có dấu cho tài liệu, giao diện, log. Tránh đổi tên hoặc định dạng hàng loạt không cần thiết.
 
-## File chính
+## Kiểm thử và Git
 
-- Firmware chính: `SmartHome-IoT-Nhom04/src/sketch.ino`.
-- Cấu hình PlatformIO: `SmartHome-IoT-Nhom04/platformio.ini`.
-- Sơ đồ Wokwi: `SmartHome-IoT-Nhom04/diagram.json`.
-- Cấu hình Wokwi VS Code: `SmartHome-IoT-Nhom04/wokwi.toml`.
-- Flow Node-RED chính từ tuần 08: `node-red/Nhom04_Tuan08_Integrated.json`.
-- `node-red/Nhom04_Tuan07_Integrated_Improved.json` là bản lịch sử tuần 07, không sửa khi phát triển tuần 08 trở đi.
-- Thư mục `esp32/` là bản Wokwi cũ, chỉ giữ làm lịch sử; không dùng làm firmware chính và không sửa đồng bộ theo firmware hiện hành.
-- Thư mục `backups/` chứa bản lưu lịch sử, không dùng làm nguồn triển khai mặc định.
+Trước và sau thay đổi phù hợp, chạy `node --test tests/unit/flow.test.js`; build `pio run -d firmware/esp32` khi sửa firmware hoặc cấu hình build. Kiểm tra JSON và wiring khi sửa flow. Dùng runtime và broker cô lập để kiểm thử, không tự import/deploy vào instance của người dùng. Chỉ ghi PASS khi đã thực sự chạy và quan sát kết quả; ghi rõ giới hạn Wokwi, MQTT, Dashboard và phần cứng.
 
-## Ràng buộc bắt buộc
-
-- Giữ board ESP32 DevKit V1 và các GPIO hiện có: DHT22 GPIO 4, LDR GPIO 34, PIR GPIO 13, relay đèn GPIO 18, relay máy lạnh GPIO 19.
-- Giữ broker `broker.hivemq.com:1883`.
-- Giữ nguyên ba MQTT topic:
-  - `iot/nhom04/telemetry`
-  - `iot/nhom04/status`
-  - `iot/nhom04/command`
-- Chỉ hỗ trợ hai giá trị `device`: `light` và `ac`.
-- Không đưa logic AUTO vào ESP32; mọi quyết định AUTO/MANUAL thuộc Node-RED.
-- Không tự ý thay đổi JSON payload hoặc giao ước `ON`/`OFF`, `HIGH`/`LOW`.
-- Giữ tiếng Việt có dấu và mã hóa UTF-8 trong tài liệu, giao diện và log Serial.
-- Không thêm tính năng ngoài phạm vi môn học.
-- Không sửa file lịch sử/bản sao khi nhiệm vụ chỉ yêu cầu sửa file chính.
-
-## Kiểm thử và báo cáo
-
-- Build firmware bằng PlatformIO sau khi sửa mã ESP32.
-- Kiểm tra JSON hợp lệ sau khi sửa flow Node-RED.
-- Không import/deploy Node-RED nếu nhiệm vụ không yêu cầu rõ ràng.
-- Không ghi nhận Wokwi, MQTT, Dashboard, phần cứng hoặc kiểm thử tích hợp là thành công nếu chưa thực sự chạy và quan sát kết quả.
-- Khi chưa chạy được một lớp kiểm thử, phải ghi rõ là chưa kiểm chứng thay vì suy đoán.
-- Không commit file sinh ra từ build, log, cache, thông tin đăng nhập hoặc bí mật.
+Làm việc trên nhánh riêng, xem status và diff trước khi commit; dùng Conventional Commits. Không tự merge hoặc force push. Không commit runtime, build, dependency đã cài, log, số liệu nghiệm thu, báo cáo kiểm thử hay bí mật. Không sửa file lịch sử khi nhiệm vụ chỉ yêu cầu nguồn chính.

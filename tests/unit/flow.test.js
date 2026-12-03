@@ -3,8 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const flowPath = path.resolve(__dirname, "..", "node-red", "Nhom04_Tuan08_Integrated.json");
-const firmwarePath = path.resolve(__dirname, "..", "SmartHome-IoT-Nhom04", "src", "sketch.ino");
+const flowPath = path.resolve(__dirname, "..", "..", "node-red", "flows.json");
+const firmwarePath = path.resolve(__dirname, "..", "..", "firmware", "esp32", "src", "sketch.ino");
 const flow = JSON.parse(fs.readFileSync(flowPath, "utf8"));
 const firmware = fs.readFileSync(firmwarePath, "utf8");
 const byId = new Map(flow.map((node) => [node.id, node]));
