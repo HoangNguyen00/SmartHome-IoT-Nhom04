@@ -9,9 +9,10 @@ const byName = (name) => {
   assert.ok(node, `Thiếu node ${name}`);
   return node;
 };
-const run = (node, msg) => new Function('msg', 'node', node.func)(
-  { topic: node.name === 'Kiểm tra telemetry' ? 'iot/nhom04/telemetry' : 'iot/nhom04/status', ...msg },
-  { warn() {} }
+const env = { get: (name) => ({ MQTT_TELEMETRY_TOPIC: 'iot/test-02b/telemetry', MQTT_STATUS_TOPIC: 'iot/test-02b/status' })[name] };
+const run = (node, msg) => new Function('msg', 'node', 'env', node.func)(
+  { topic: node.name === 'Kiểm tra telemetry' ? 'iot/test-02b/telemetry' : 'iot/test-02b/status', ...msg },
+  { warn() {} }, env
 );
 
 test('telemetry chỉ được phân phối sau khi kiểm tra', () => {
@@ -44,7 +45,7 @@ test('telemetry lỗi, retained và giả dạng command không đi vào luồng
     assert.equal(run(validator, { payload })[0], null);
   }
   assert.equal(run(validator, { retain: true, payload: good })[0], null);
-  assert.equal(run(validator, { topic: 'iot/nhom04/status', payload: good })[0], null);
+  assert.equal(run(validator, { topic: 'iot/test-02b/status', payload: good })[0], null);
   const valid = run(validator, { payload: { ...good, device: 'light', command: 'ON' } })[0];
   assert.deepEqual(valid.payload, good);
 });
@@ -55,7 +56,7 @@ test('status sai cấu trúc không được chuyển tới state hoặc Dashboa
   assert.deepEqual(input.wires[0], [validator.id]);
   assert.equal(run(validator, { payload: { light: 'ON', ac: 'BAD' } }), null);
   assert.equal(run(validator, { payload: '{' }), null);
-  assert.equal(run(validator, { topic: 'iot/nhom04/telemetry', payload: { light: 'ON', ac: 'OFF' } }), null);
+  assert.equal(run(validator, { topic: 'iot/test-02b/telemetry', payload: { light: 'ON', ac: 'OFF' } }), null);
   assert.deepEqual(run(validator, { payload: '{"light":"ON","ac":"OFF"}' }).payload,
     { light: 'ON', ac: 'OFF' });
 });

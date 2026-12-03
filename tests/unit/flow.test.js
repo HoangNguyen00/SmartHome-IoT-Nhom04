@@ -4,9 +4,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const flowPath = path.resolve(__dirname, "..", "..", "node-red", "flows.json");
-const firmwarePath = path.resolve(__dirname, "..", "..", "firmware", "esp32", "src", "sketch.ino");
 const flow = JSON.parse(fs.readFileSync(flowPath, "utf8"));
-const firmware = fs.readFileSync(firmwarePath, "utf8");
+const firmware = ["include/config.h", "src/main.cpp", "src/sensors.cpp", "src/devices.cpp", "src/mqtt_client.cpp"]
+  .map((file) => fs.readFileSync(path.resolve(__dirname, "../../firmware/esp32", file), "utf8")).join("\n");
+const testEnv = { MQTT_TELEMETRY_TOPIC: "iot/test-02b/telemetry", MQTT_STATUS_TOPIC: "iot/test-02b/status", MQTT_COMMAND_TOPIC: "iot/test-02b/command" };
 const byId = new Map(flow.map((node) => [node.id, node]));
 
 function find(name) {
@@ -77,7 +78,7 @@ function runFunction(functionNode, msg, options = {}) {
   if (clock) Date.now = clock.now;
   let result;
   try {
-    result = execute(msg, context, flowContext, runtimeNode, store(), fakeSetTimeout);
+    result = execute(msg, context, flowContext, runtimeNode, store(testEnv), fakeSetTimeout);
   } finally {
     Date.now = originalNow;
   }
@@ -102,7 +103,7 @@ function automationState(overrides = {}) {
 
 function telemetry(overrides = {}) {
   return {
-    topic: "iot/nhom04/telemetry",
+    topic: "iot/test-02b/telemetry",
     retain: false,
     payload: {
       temperature: 28,
@@ -144,16 +145,16 @@ test("các Function node đều biên dịch được", () => {
   }
 });
 
-test("broker, topic và MQTT contract không thay đổi", () => {
+test("broker và topic MQTT dùng biến cấu hình chung", () => {
   const broker = flow.find((node) => node.type === "mqtt-broker");
-  assert.equal(broker.broker, "broker.hivemq.com");
-  assert.equal(Number(broker.port), 1883);
+  assert.equal(broker.broker, "${MQTT_HOST}");
+  assert.equal(broker.port, "${MQTT_PORT}");
   assert.equal(flow.find((node) => node.type === "mqtt in" && node.name === "Telemetry").topic,
-    "iot/nhom04/telemetry");
+    "${MQTT_TELEMETRY_TOPIC}");
   assert.equal(flow.find((node) => node.type === "mqtt in" && node.name === "Status").topic,
-    "iot/nhom04/status");
+    "${MQTT_STATUS_TOPIC}");
   assert.equal(flow.find((node) => node.type === "mqtt out" && node.name === "Command").topic,
-    "iot/nhom04/command");
+    "${MQTT_COMMAND_TOPIC}");
 });
 
 test("chỉ AUTO gate đưa telemetry vào state machine", () => {
@@ -203,7 +204,7 @@ test("AUTO giữ BR1 6 giây và phát command khi điều kiện đã ổn đ�
   const automation = find("Automation + State - Week 08");
   const context = store({ automation: automationState() });
   const telemetry = {
-    topic: "iot/nhom04/telemetry",
+    topic: "iot/test-02b/telemetry",
     retain: false,
     payload: { temperature: 31, humidity: 60, ldr: 2500, pir: "HIGH" }
   };
@@ -229,7 +230,7 @@ test("BR2 chặn đảo AC trong 10 giây và cho phép sau cooldown", () => {
   });
   const context = store({ automation: state });
   const telemetry = {
-    topic: "iot/nhom04/telemetry",
+    topic: "iot/test-02b/telemetry",
     retain: false,
     payload: { temperature: 25, humidity: 60, ldr: 1000, pir: "HIGH" }
   };
@@ -248,7 +249,7 @@ test("status retained không ACK pending, status mới thì có", () => {
     pendingSince: { light: Date.now() },
     reported: { light: "OFF", ac: "OFF" }
   }) });
-  const status = { topic: "iot/nhom04/status", payload: { light: "ON", ac: "OFF" } };
+  const status = { topic: "iot/test-02b/status", payload: { light: "ON", ac: "OFF" } };
 
   runFunction(automation, { ...status, retain: true }, { context });
   assert.equal(context.get("automation").pending.light, "ON");
@@ -279,14 +280,14 @@ test("telemetry lỗi không sinh AUTO command", () => {
   const automation = find("Automation + State - Week 08");
   const context = store({ automation: automationState() });
   const result = runFunction(automation, {
-    topic: "iot/nhom04/telemetry",
+    topic: "iot/test-02b/telemetry",
     retain: false,
     payload: { temperature: "31", humidity: 60, ldr: 5000, pir: "MAYBE" }
   }, { context }).result;
   assert.equal(result, null);
 
   const invalidHumidity = runFunction(automation, {
-    topic: "iot/nhom04/telemetry",
+    topic: "iot/test-02b/telemetry",
     retain: false,
     payload: { temperature: 31, humidity: 120, ldr: 2500, pir: "HIGH" }
   }, { context }).result;
@@ -297,7 +298,7 @@ test("telemetry giả dạng command không kích hoạt nhánh MANUAL", () => {
   const automation = find("Automation + State - Week 08");
   const context = store({ automation: automationState() });
   const result = runFunction(automation, {
-    topic: "iot/nhom04/telemetry",
+    topic: "iot/test-02b/telemetry",
     payload: { device: "light", command: "ON" }
   }, { context }).result;
   assert.equal(result, null);
@@ -348,16 +349,26 @@ test("firmware giữ đúng GPIO, MQTT contract và không có AUTO cục bộ",
   for (const [name, pin] of Object.entries({
     DHTPIN: 4, LDRPIN: 34, PIRPIN: 13, RELAY_LIGHT: 18, RELAY_AC: 19
   })) assert.match(firmware, new RegExp(`#define\\s+${name}\\s+${pin}\\b`));
-  assert.match(firmware, /broker\.hivemq\.com/);
-  for (const topic of ["telemetry", "status", "command"]) {
-    assert.match(firmware, new RegExp(`iot/nhom04/${topic}`));
-  }
+  assert.match(firmware, /mqtt\.setServer\(MQTT_HOST, MQTT_PORT\)/);
+  assert.match(firmware, /#include <mqtt_config\.h>/);
+  assert.match(firmware, /READ_INTERVAL\s*=\s*3000/);
+  assert.match(firmware, /RELAY_ON_LEVEL\s*=\s*HIGH/);
+  assert.match(firmware, /RELAY_OFF_LEVEL\s*=\s*LOW/);
+  assert.match(firmware, /sample\.temperature\s*>=\s*-40\s*&&\s*sample\.temperature\s*<=\s*80/);
+  assert.match(firmware, /sample\.humidity\s*>=\s*0\s*&&\s*sample\.humidity\s*<=\s*100/);
+  assert.equal(fs.existsSync(path.resolve(__dirname, "../../firmware/esp32/src/sketch.ino")), false);
+  assert.match(firmware, /publishMessage\(TOPIC_TELEMETRY, payload, false\)/);
   assert.match(firmware, /publishMessage\(TOPIC_STATUS, payload, true\)/);
   assert.match(firmware, /mqtt\.subscribe\(TOPIC_COMMAND\)/);
   assert.match(firmware, /strcmp\(device, "light"\)/);
   assert.match(firmware, /strcmp\(device, "ac"\)/);
   assert.doesNotMatch(firmware, /lightState\s*=\s*hasPerson/);
   assert.doesNotMatch(firmware, /temperature\s*>\s*30[^;]*acState/s);
+  const diagram = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../firmware/esp32/diagram.json"), "utf8"));
+  for (const [part, pin] of [["dht:SDA", "esp:D4"], ["ldr:AO", "esp:D34"], ["pir:OUT", "esp:D13"],
+    ["relay_light:IN", "esp:D18"], ["relay_ac:IN", "esp:D19"]]) {
+    assert.ok(diagram.connections.some(([a, b]) => (a === part && b === pin) || (a === pin && b === part)), `${part} phải nối ${pin}`);
+  }
 });
 
 test("R1: PIR HIGH và LDR 2001 bật đèn sau BR1", () => {
@@ -532,7 +543,7 @@ test("status sai thứ tự hoặc không khớp không được xóa pending", 
     pendingSince: { light: 1000 }
   }) });
   runFunction(automation, {
-    topic: "iot/nhom04/status", retain: false,
+    topic: "iot/test-02b/status", retain: false,
     payload: { light: "OFF", ac: "OFF" }
   }, { context });
   assert.equal(context.get("automation").pending.light, "ON");
@@ -555,7 +566,7 @@ test("timeout đúng 10 giây, ACK trễ tạo recovered và không lặp", () =
   assert.equal(execution.sent.length, 1);
 
   const ack = runFunction(automation, {
-    topic: "iot/nhom04/status", retain: false,
+    topic: "iot/test-02b/status", retain: false,
     payload: { light: "ON", ac: "OFF" }
   }, { context, clock }).result;
   assert.equal(ack[1].length, 2);
@@ -598,7 +609,7 @@ test("telemetry retained, thiếu trường và ngoài phạm vi không sinh com
   for (const payload of invalidPayloads) {
     const context = store({ automation: automationState() });
     assert.equal(runFunction(automation,
-      { topic: "iot/nhom04/telemetry", retain: false, payload }, { context }).result, null);
+      { topic: "iot/test-02b/telemetry", retain: false, payload }, { context }).result, null);
   }
   const retainedContext = store({ automation: automationState() });
   assert.equal(runFunction(automation,

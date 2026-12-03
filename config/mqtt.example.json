@@ -1,0 +1,5 @@
+{
+  "host": "broker.hivemq.com",
+  "port": 1883,
+  "namespace": "iot/nhom04-CHANGE-ME"
+}

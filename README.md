@@ -21,7 +21,7 @@ Cảm biến → ESP32 → MQTT → Node-RED → Dashboard
              └────── relay ───────────┘
 ```
 
-Project dùng PlatformIO/Arduino, Wokwi, Node.js, Node-RED và FlowFuse Dashboard. MQTT dùng `broker.hivemq.com:1883` với các topic `iot/nhom04/telemetry`, `iot/nhom04/command` và `iot/nhom04/status`.
+Project dùng PlatformIO/Arduino, Wokwi, Node.js, Node-RED và FlowFuse Dashboard. Broker mẫu là `broker.hivemq.com:1883`; ba topic được tạo từ namespace riêng trong cấu hình MQTT.
 
 ## Cấu trúc
 
@@ -33,21 +33,25 @@ docs/            Tài liệu kỹ thuật
 esp32/, backups/ Các bản lịch sử, không dùng triển khai
 ```
 
-`node-red/Nhom04_Tuan07_Integrated_Improved.json` là flow lịch sử; `node-red/flows.json` là flow triển khai duy nhất. Firmware chính là `firmware/esp32/src/sketch.ino`.
+`node-red/Nhom04_Tuan07_Integrated_Improved.json` là flow lịch sử; `node-red/flows.json` là flow triển khai duy nhất. Firmware chính gồm `main.cpp`, `sensors.cpp`, `devices.cpp` và `mqtt_client.cpp` trong `firmware/esp32/src/`.
 
 ## Bắt đầu
 
 Cần Node.js và npm, PlatformIO Core hoặc extension PlatformIO IDE, VS Code và Wokwi Simulator. Các phiên bản đã kiểm tra và hướng dẫn đầy đủ nằm trong [hướng dẫn cài đặt](docs/getting-started.md).
 
 ```powershell
+node scripts/mqtt-config.js init
 pio run -d firmware/esp32
+node scripts/mqtt-config.js check
 node --test tests/unit/*.test.js
 cd node-red
 npm ci
 npm start
 ```
 
-Mở Node-RED tại `http://localhost:1880`, Dashboard tại `http://localhost:1880/dashboard/smart-home`. Runtime dùng `node-red/.runtime/`, không dùng flow của `~/.node-red`. Flow kết nối broker MQTT công khai khi khởi chạy: chỉ chạy một instance điều khiển và tránh xung đột với thiết bị đang hoạt động.
+Lệnh `init` chỉ tạo cấu hình một lần và không ghi đè file đã có. Node-RED đọc cùng cấu hình khi khởi chạy; firmware đọc khi build. Sau khi đổi cấu hình, phải build lại firmware và khởi động lại Node-RED. Xem [cấu hình MQTT](docs/configuration.md).
+
+Mở Node-RED tại `http://localhost:1880`, Dashboard tại `http://localhost:1880/dashboard/smart-home`. Runtime dùng `node-red/.runtime/`, không dùng flow của `~/.node-red`. Broker công khai không cung cấp bảo mật chỉ nhờ namespace riêng.
 
 Để chạy Wokwi trong VS Code, mở `firmware/esp32` làm thư mục project, build rồi chọn **Wokwi: Start Simulator**. `wokwi.toml` trỏ tới firmware build tại `.pio/build/esp32dev/`.
 

@@ -8,6 +8,7 @@
 # JavaScript dependencies
 **/node_modules/
 **/.runtime/
+config/mqtt.json
 node-red/*_cred.json
 node-red/.flows*.backup
 artifacts/

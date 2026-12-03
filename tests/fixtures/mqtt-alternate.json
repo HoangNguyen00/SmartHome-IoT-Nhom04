@@ -1,0 +1,5 @@
+{
+  "host": "test-broker.invalid",
+  "port": 18883,
+  "namespace": "integration/alternate-02b"
+}

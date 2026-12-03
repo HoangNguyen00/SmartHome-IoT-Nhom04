@@ -57,11 +57,6 @@ for (const loggingFailure of [false, true]) test(
     payload: Buffer.from(JSON.stringify({ temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH' }))
   }, (error) => error ? reject(error) : resolve()));
   const flow = JSON.parse(fs.readFileSync(path.join(root, 'node-red/flows.json'), 'utf8'));
-  for (const node of flow) {
-    if (node.type === 'mqtt-broker') { node.broker = '127.0.0.1'; node.port = mqttPort; }
-    if (typeof node.topic === 'string') node.topic = node.topic.replaceAll('iot/nhom04/', `${ns}/`);
-    if (typeof node.func === 'string') node.func = node.func.replaceAll('iot/nhom04/', `${ns}/`);
-  }
   flow.push({ id: 'aa00000000000001', type: 'mqtt in', z: '1704257105cf8767', name: 'Test manual',
     topic: `${ns}/manual-test`, qos: '0', datatype: 'json', broker: 'a0955b0931ed821c',
     wires: [['08a1000000000001']] });
@@ -73,11 +68,13 @@ for (const loggingFailure of [false, true]) test(
   flow.find((node) => node.id === '67df5960b937c0cb').wires[0].push('aa00000000000003');
   const flowFile = path.join(temp, 'flows.json');
   fs.writeFileSync(flowFile, JSON.stringify(flow));
+  const configFile = path.join(temp, 'mqtt.json');
+  fs.writeFileSync(configFile, JSON.stringify({ host: '127.0.0.1', port: mqttPort, namespace: ns }));
   const logDir = path.join(temp, 'logs');
   if (loggingFailure) fs.writeFileSync(logDir, 'Đường dẫn là file, không phải thư mục');
   child = spawn(process.execPath, [localRequire.resolve('node-red/red.js'), '--userDir', temp,
     '--settings', path.join(root, 'node-red/settings.js'), flowFile], {
-    env: { ...process.env, PORT: String(uiPort), SMART_HOME_LOG_DIR: logDir },
+    env: { ...process.env, PORT: String(uiPort), SMART_HOME_LOG_DIR: logDir, SMART_HOME_MQTT_CONFIG: configFile },
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
   });
   let output = '';

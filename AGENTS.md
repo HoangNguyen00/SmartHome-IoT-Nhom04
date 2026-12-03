@@ -4,12 +4,12 @@
 
 ## Nguồn chính và tổ chức
 
-- Firmware: `firmware/esp32/src/sketch.ino`; PlatformIO, Wokwi và sơ đồ ở cùng thư mục `firmware/esp32/`.
+- Firmware: `firmware/esp32/src/main.cpp`, `sensors.cpp`, `devices.cpp`, `mqtt_client.cpp`; cấu hình và header module trong `firmware/esp32/include/`.
 - Flow triển khai: `node-red/flows.json`; Node-RED và Dashboard dùng dependency cục bộ, runtime ở `node-red/.runtime/`.
 - Test: `tests/unit/*.test.js` và `tests/integration/mqtt.test.js`; tài liệu kỹ thuật: `docs/`.
 - `esp32/`, `backups/` và flow tuần 07 là lịch sử, không dùng làm nguồn triển khai và không sửa tùy tiện.
 
-Giữ ESP32 DevKit V1 và GPIO: DHT22 4, LDR 34, PIR 13, relay đèn 18, relay máy lạnh 19. Giữ broker `broker.hivemq.com:1883`, topic `iot/nhom04/telemetry`, `iot/nhom04/command`, `iot/nhom04/status` và hợp đồng JSON, `ON`/`OFF`, `HIGH`/`LOW`. Không thay ngưỡng, quy tắc hoặc kiến trúc ngoài yêu cầu.
+Giữ ESP32 DevKit V1 và GPIO: DHT22 4, LDR 34, PIR 13, relay đèn 18, relay máy lạnh 19. Broker và namespace lấy từ `config/mqtt.json` cục bộ; ba topic là `<namespace>/telemetry`, `<namespace>/command`, `<namespace>/status`. Giữ hợp đồng JSON, `ON`/`OFF`, `HIGH`/`LOW`; không thay ngưỡng, quy tắc hoặc kiến trúc ngoài yêu cầu. Không commit cấu hình cục bộ.
 
 Dùng tên kỹ thuật rõ nghĩa, UTF-8 và tiếng Việt có dấu cho tài liệu, giao diện, log. Tránh đổi tên hoặc định dạng hàng loạt không cần thiết.
 
