@@ -158,9 +158,11 @@ test("broker, topic và MQTT contract không thay đổi", () => {
 
 test("chỉ AUTO gate đưa telemetry vào state machine", () => {
   const telemetry = find("Telemetry");
+  const validator = find("Kiểm tra telemetry");
   const gate = find("AUTO / MANUAL Gate");
   const automation = find("Automation + State - Week 08");
-  assert.ok(telemetry.wires[0].includes(gate.id));
+  assert.deepEqual(telemetry.wires[0], [validator.id]);
+  assert.ok(validator.wires[0].includes(gate.id));
   assert.ok(gate.wires[0].includes(automation.id));
   assert.ok(!telemetry.wires[0].includes(automation.id));
   const mqttOut = find("Command");
@@ -289,6 +291,33 @@ test("telemetry lỗi không sinh AUTO command", () => {
     payload: { temperature: 31, humidity: 120, ldr: 2500, pir: "HIGH" }
   }, { context }).result;
   assert.equal(invalidHumidity, null);
+});
+
+test("telemetry giả dạng command không kích hoạt nhánh MANUAL", () => {
+  const automation = find("Automation + State - Week 08");
+  const context = store({ automation: automationState() });
+  const result = runFunction(automation, {
+    topic: "iot/nhom04/telemetry",
+    payload: { device: "light", command: "ON" }
+  }, { context }).result;
+  assert.equal(result, null);
+  assert.equal(context.get("automation").light, "OFF");
+  assert.equal(runFunction(automation, {
+    topic: "unexpected/topic",
+    payload: { temperature: 31, humidity: 40, ldr: 2500, pir: "HIGH" }
+  }, { context }).result, null);
+  assert.equal(context.get("automation").ac, "OFF");
+});
+
+test("mẫu telemetry lỗi xóa candidate BR1 mà không gửi command", () => {
+  const automation = find("Automation + State - Week 08");
+  const context = store({ automation: automationState({
+    lightCandidate: "ON", lightCandidateSince: Date.now() - 5000
+  }) });
+  assert.equal(runFunction(automation, {
+    topic: "control/invalid-telemetry", payload: "Telemetry không hợp lệ"
+  }, { context }).result, null);
+  assert.equal(context.get("automation").lightCandidate, null);
 });
 
 test("chuyển mode xóa candidate và buộc chờ telemetry mới", () => {
@@ -582,6 +611,8 @@ test("watchdog cảnh báo mất telemetry một lần và báo phục hồi m�
   const lost1 = runFunction(watchdog, { payload: "Mất telemetry" }, { context }).result;
   const lost2 = runFunction(watchdog, { payload: "Mất telemetry" }, { context }).result;
   assert.match(lost1.payload, /Mất telemetry/);
+  assert.match(lost1.payload, /chưa nhận dữ liệu đầu tiên/);
+  assert.ok(find("Khởi tạo / khôi phục chế độ").wires[0].includes(find("Watchdog - Mất telemetry").id));
   assert.equal(lost2, null);
   const recovered = runFunction(watchdog, telemetry(), { context }).result;
   assert.match(recovered.payload, /đã phục hồi/);

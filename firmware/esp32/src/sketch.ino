@@ -1,4 +1,4 @@
-// CODE TUẦN 4: ESP32 đọc cảm biến, tự điều khiển và gửi dữ liệu lên MQTT.
+// ESP32 đọc cảm biến, thực hiện lệnh MQTT và gửi trạng thái phản hồi.
 
 // 1. THƯ VIỆN: cung cấp các chức năng có sẵn cho chương trình.
 #include <Arduino.h>
@@ -18,7 +18,7 @@
 // Theo giả định hiện tại: HIGH kích relay bật, LOW tắt.
 const int RELAY_ON_LEVEL = HIGH;
 const int RELAY_OFF_LEVEL = LOW;
-// Theo quy ước tuần 3: ADC > 2000 là tối; ADC <= 2000 là sáng.
+// Quy ước hiển thị: ADC > 2000 là tối; ADC <= 2000 là sáng.
 const int LDR_THRESHOLD_DARK = 2000;
 const unsigned long READ_INTERVAL = 3000;
 // Broker là máy chủ nhận và chuyển tiếp message MQTT.
@@ -41,6 +41,9 @@ bool lightState = false, acState = false;
 // statusPending: có trạng thái cần gửi lên MQTT nhưng chưa gửi thành công.
 // connectAttempted: đã thử kết nối MQTT ít nhất một lần hay chưa.
 bool statusPending = true, connectAttempted = false;
+// PubSubClient chỉ xác nhận đã ghi gói SUBSCRIBE, không cung cấp kết quả SUBACK.
+bool commandSubscribeSent = false;
+unsigned long lastSubscribeAttempt = 0;
 // Lưu thời điểm đọc cảm biến và thử kết nối gần nhất, đơn vị mili giây.
 unsigned long lastReadTime = 0, lastConnectAttempt = 0;
 unsigned long sampleNumber = 0;
@@ -166,11 +169,22 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 // 9. DUY TRÌ KẾT NỐI MQTT, được gọi trong mỗi lượt loop().
 // return kết thúc lần gọi hàm hiện tại, không dừng cả chương trình.
 void serviceMqtt() {
-  if (WiFi.status() != WL_CONNECTED) return;
-  if (mqtt.connected()) {
-    mqtt.loop();
+  if (WiFi.status() != WL_CONNECTED) {
+    commandSubscribeSent = false;
     return;
   }
+  if (mqtt.connected()) {
+    mqtt.loop();
+    unsigned long now = millis();
+    if (!commandSubscribeSent && now - lastSubscribeAttempt >= 5000) {
+      lastSubscribeAttempt = now;
+      commandSubscribeSent = mqtt.subscribe(TOPIC_COMMAND);
+      Serial.printf("Đăng ký command: %s\r\n", commandSubscribeSent ? "ĐÃ GỬI SUBSCRIBE" : "GỬI THẤT BẠI, sẽ thử lại");
+      if (commandSubscribeSent) statusPending = true;
+    }
+    return;
+  }
+  commandSubscribeSent = false;
   unsigned long now = millis();
   if (connectAttempted && now - lastConnectAttempt < 5000) return;
   connectAttempted = true;
@@ -185,14 +199,16 @@ void serviceMqtt() {
     Serial.println("MQTT       : ĐÃ KẾT NỐI");
     // Sau mỗi lần kết nối hoặc reconnect,
     // ESP32 phải đăng ký lại topic command.
-    if (mqtt.subscribe(TOPIC_COMMAND)) {
+    lastSubscribeAttempt = now;
+    commandSubscribeSent = mqtt.subscribe(TOPIC_COMMAND);
+    if (commandSubscribeSent) {
       Serial.printf(
-        "Đăng ký    : THÀNH CÔNG - %s\r\n",
+        "Đăng ký    : ĐÃ GỬI SUBSCRIBE - %s\r\n",
         TOPIC_COMMAND
       );
     } else {
       Serial.printf(
-        "Đăng ký    : THẤT BẠI - %s\r\n",
+        "Đăng ký    : GỬI THẤT BẠI, SẼ THỬ LẠI - %s\r\n",
         TOPIC_COMMAND
       );
     }
@@ -276,7 +292,8 @@ void loop() {
   if (!mqtt.connected()) {
     Serial.println("[MQTT] Bỏ qua telemetry vì mất kết nối.");
   } else {
-    if (!isnan(temperature) && !isnan(humidity)) {
+    if (isfinite(temperature) && temperature >= -40 && temperature <= 80 &&
+        isfinite(humidity) && humidity >= 0 && humidity <= 100) {
       char payload[160];
       snprintf(payload, sizeof(payload),
                "{\"temperature\":%.1f,\"humidity\":%.1f,\"ldr\":%d,\"pir\":\"%s\"}",

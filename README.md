@@ -41,7 +41,7 @@ Cần Node.js và npm, PlatformIO Core hoặc extension PlatformIO IDE, VS Code 
 
 ```powershell
 pio run -d firmware/esp32
-node --test tests/unit/flow.test.js
+node --test tests/unit/*.test.js
 cd node-red
 npm ci
 npm start

@@ -6,7 +6,7 @@
 
 - Firmware: `firmware/esp32/src/sketch.ino`; PlatformIO, Wokwi và sơ đồ ở cùng thư mục `firmware/esp32/`.
 - Flow triển khai: `node-red/flows.json`; Node-RED và Dashboard dùng dependency cục bộ, runtime ở `node-red/.runtime/`.
-- Test: `tests/unit/flow.test.js`; tài liệu kỹ thuật: `docs/`.
+- Test: `tests/unit/*.test.js` và `tests/integration/mqtt.test.js`; tài liệu kỹ thuật: `docs/`.
 - `esp32/`, `backups/` và flow tuần 07 là lịch sử, không dùng làm nguồn triển khai và không sửa tùy tiện.
 
 Giữ ESP32 DevKit V1 và GPIO: DHT22 4, LDR 34, PIR 13, relay đèn 18, relay máy lạnh 19. Giữ broker `broker.hivemq.com:1883`, topic `iot/nhom04/telemetry`, `iot/nhom04/command`, `iot/nhom04/status` và hợp đồng JSON, `ON`/`OFF`, `HIGH`/`LOW`. Không thay ngưỡng, quy tắc hoặc kiến trúc ngoài yêu cầu.
@@ -15,6 +15,6 @@ Dùng tên kỹ thuật rõ nghĩa, UTF-8 và tiếng Việt có dấu cho tài 
 
 ## Kiểm thử và Git
 
-Trước và sau thay đổi phù hợp, chạy `node --test tests/unit/flow.test.js`; build `pio run -d firmware/esp32` khi sửa firmware hoặc cấu hình build. Kiểm tra JSON và wiring khi sửa flow. Dùng runtime và broker cô lập để kiểm thử, không tự import/deploy vào instance của người dùng. Chỉ ghi PASS khi đã thực sự chạy và quan sát kết quả; ghi rõ giới hạn Wokwi, MQTT, Dashboard và phần cứng.
+Trước và sau thay đổi phù hợp, chạy `node --test tests/unit/*.test.js`; build `pio run -d firmware/esp32` khi sửa firmware hoặc cấu hình build. Chạy `npm run test:integration` trong `node-red/` cho kiểm thử MQTT cô lập. Kiểm tra JSON và wiring khi sửa flow. Dùng runtime và broker cô lập để kiểm thử, không tự import/deploy vào instance của người dùng. Chỉ ghi PASS khi đã thực sự chạy và quan sát kết quả; ghi rõ giới hạn Wokwi, MQTT, Dashboard và phần cứng.
 
 Làm việc trên nhánh riêng, xem status và diff trước khi commit; dùng Conventional Commits. Không tự merge hoặc force push. Không commit runtime, build, dependency đã cài, log, số liệu nghiệm thu, báo cáo kiểm thử hay bí mật. Không sửa file lịch sử khi nhiệm vụ chỉ yêu cầu nguồn chính.
