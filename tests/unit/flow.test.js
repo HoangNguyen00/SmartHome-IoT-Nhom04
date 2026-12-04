@@ -773,6 +773,23 @@ test("snapshot đã xác minh đồng bộ desired của tracker và state machi
   assert.equal(tracker.desired.light, "ON");
 });
 
+test("snapshot không làm mới telemetry và không kéo dài thời hạn khi chưa có mẫu", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  const options = { context, clock, flow: store({ controlMode: "MANUAL" }), unverified: true };
+  const sync = runFunction(automation, { topic: "control/mqtt", payload: "connected" }, options).result;
+  const snapshot = { type: "snapshot", requestId: sync[0][0].payload.requestId,
+    sessionId: "live-session", revision: 0, light: "OFF", ac: "OFF" };
+  runFunction(automation, { topic: testEnv.MQTT_STATUS_TOPIC, payload: snapshot }, options);
+  assert.equal(context.get("lastSessionTelemetryAt"), null);
+  clock.tick(30000);
+  const manual = runFunction(automation, { topic: "control/manual",
+    payload: { device: "light", command: "ON" } }, options);
+  assert.equal(manual.result[0], null);
+  assert.equal(context.get("commandTracker").verified, false);
+});
+
 test("mất MQTT hủy pending; ACK và timer phiên cũ không tác động phiên mới", () => {
   const automation = find("Automation + State - Week 08");
   const clock = fakeClock();

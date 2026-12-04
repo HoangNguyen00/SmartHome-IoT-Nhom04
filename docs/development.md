@@ -1,6 +1,6 @@
 # Phát triển và kiểm thử
 
-Firmware chính: `firmware/esp32/src/`; flow chính: `node-red/flows.json`. Các bản trong `esp32/`, `backups/` và flow tuần 07 là lịch sử. Không phát triển trực tiếp trên chúng.
+Firmware chính: `firmware/esp32/src/`; flow chính: `node-red/flows.json`. Các bản lịch sử được bảo toàn trong lịch sử Git, không dùng để triển khai.
 
 ```powershell
 node scripts/mqtt-config.js init  # chỉ chạy một lần

@@ -227,7 +227,7 @@ class SystemState {
     const state = (value) => value === null ? 'unknown' : quality;
     return structuredClone({
       timestamp: new Date(this.clock()).toISOString(), mode: this.mode,
-      broker: this.broker, device: { verified: this.verified && this.broker === true,
+      broker: this.broker, device: { verified: quality === 'verified',
         sessionId: this.sessionId, revision: this.revision,
         statusAt: this.statusAt === null ? null : new Date(this.statusAt).toISOString() },
       sensor: { value: this.sensor, quality: this.sensorSessionId === this.sessionId ?

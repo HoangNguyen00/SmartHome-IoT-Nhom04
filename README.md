@@ -33,10 +33,10 @@ firmware/esp32/  Project PlatformIO, firmware, sơ đồ và cấu hình Wokwi
 node-red/        flows.json, cấu hình và dependency runtime cục bộ
 tests/unit/      Kiểm thử flow và hợp đồng firmware
 docs/            Tài liệu kỹ thuật
-esp32/, backups/ Các bản lịch sử, không dùng triển khai
+tests/integration/ Kiểm thử MQTT với broker cô lập
 ```
 
-`node-red/Nhom04_Tuan07_Integrated_Improved.json` là flow lịch sử; `node-red/flows.json` là flow triển khai duy nhất. Firmware chính gồm `main.cpp`, `sensors.cpp`, `devices.cpp` và `mqtt_client.cpp` trong `firmware/esp32/src/`.
+`node-red/flows.json` là flow triển khai duy nhất. Các bản lịch sử được bảo toàn trong lịch sử Git. Firmware chính gồm `main.cpp`, `sensors.cpp`, `devices.cpp` và `mqtt_client.cpp` trong `firmware/esp32/src/`.
 
 ## Bắt đầu
 
@@ -60,7 +60,7 @@ Mở Node-RED tại `http://localhost:1880`, Dashboard tại `http://localhost:1
 
 ## Tài liệu và giới hạn
 
-- [Kiến trúc](docs/architecture.md), [phần cứng](docs/hardware.md), [giao thức MQTT](docs/mqtt-protocol.md), [mô hình dữ liệu](docs/data-model.md), [phát triển và kiểm thử](docs/development.md).
+- [Kiến trúc](docs/architecture.md), [quy tắc tự động hóa](docs/automation-rules.md), [phần cứng](docs/hardware.md), [giao thức MQTT](docs/mqtt-protocol.md), [mô hình dữ liệu](docs/data-model.md), [phát triển và kiểm thử](docs/development.md).
 - Test tự động không thay thế kiểm thử thực tế Wokwi–MQTT–Dashboard. Điều khiển giọng nói, mô hình phòng 2.5D và Dashboard tùy chỉnh chưa được triển khai trong giai đoạn này.
 - Broker công khai không phù hợp để gửi dữ liệu nhạy cảm. Project là đồ án môn học, chưa phải hệ thống thương mại.
 

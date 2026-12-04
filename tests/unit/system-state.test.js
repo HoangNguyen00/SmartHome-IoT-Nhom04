@@ -19,6 +19,25 @@ function created(id, device, command, source, issuedAt) {
     sessionId: 'session-1', issuedAt, recovery: false };
 }
 
+test('snapshot đồng bộ không khôi phục chất lượng khi telemetry đã mất', () => {
+  const { state } = fixture();
+  online(state);
+  const sample = { sessionId: 'session-1', revision: 0, temperature: 28, humidity: 60, ldr: 1000, pir: 'HIGH' };
+  state.ingest('telemetry', sample);
+  state.ingest('watchdog', { active: true });
+  state.ingest('control', { event: 'status', verified: true, sessionId: 'session-1', revision: 0,
+    reported: { light: 'OFF', ac: 'OFF' }, pending: {} });
+  let snapshot = state.snapshot();
+  assert.equal(snapshot.device.verified, false);
+  assert.equal(snapshot.sensor.quality, 'last_known');
+  assert.equal(snapshot.devices.light.quality, 'last_known');
+  assert.ok(snapshot.alerts.some((a) => a.code === 'telemetry_lost'));
+  state.ingest('telemetry', sample);
+  snapshot = state.snapshot();
+  assert.equal(snapshot.device.verified, true);
+  assert.equal(snapshot.sensor.quality, 'verified');
+});
+
 test('khởi động không bịa giá trị; kết nối và mất kết nối phân biệt chất lượng dữ liệu', () => {
   const { state } = fixture();
   let snapshot = state.snapshot();

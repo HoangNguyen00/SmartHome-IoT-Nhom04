@@ -20,7 +20,7 @@ Node `Cập nhật snapshot` cũng phát bản cập nhật qua link-out để f
 - `devices.light` và `devices.ac`: `desired`, `reported`, `pending`, `lastCommand`, `quality`. Pending gồm command và commandId khi đã biết. `lastCommand` có nguồn, session, kết quả, thời điểm và độ trễ nếu có.
 - `alerts`: các cảnh báo đang hoạt động, gồm mã, thời điểm bắt đầu và chi tiết: nhiệt độ cao, có người trong môi trường tối, telemetry sai hoặc mất, timeout command, broker mất kết nối và thiết bị chưa xác minh.
 
-`quality` là `unknown` khi chưa có dữ liệu, `verified` khi phiên và kết nối hiện được xác minh, hoặc `last_known` khi chỉ còn giá trị cũ. Giá trị cảm biến thuộc phiên trước vẫn có thể được xem là `last_known`, không được xem là mẫu của phiên mới. Không suy ra ON/OFF hoặc online khi chưa có dữ liệu. Khi watchdog báo mất telemetry, chất lượng trở về `last_known`.
+`quality` là `unknown` khi chưa có dữ liệu, `verified` khi phiên và kết nối hiện được xác minh, hoặc `last_known` khi chỉ còn giá trị cũ. Giá trị cảm biến thuộc phiên trước vẫn có thể được xem là `last_known`, không được xem là mẫu của phiên mới. Không suy ra ON/OFF hoặc online khi chưa có dữ liệu. Khi watchdog báo mất telemetry, chất lượng trở về `last_known` và `device.verified` là false; snapshot đồng bộ không thay thế telemetry mới.
 
 Cảnh báo phụ thuộc cảm biến giữ trạng thái cuối khi không có mẫu mới; chỉ mẫu hợp lệ tiếp theo mới có thể xác định điều kiện đã hết. Cảnh báo timeout được giải quyết khi có ACK hợp lệ tương ứng hoặc xác nhận tiếp theo cho thiết bị.
 

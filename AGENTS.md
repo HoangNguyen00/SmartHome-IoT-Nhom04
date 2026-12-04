@@ -8,7 +8,7 @@
 - Flow triển khai: `node-red/flows.json`; Node-RED và Dashboard dùng dependency cục bộ, runtime ở `node-red/.runtime/`.
 - Test: `tests/unit/*.test.js` và `tests/integration/mqtt.test.js`; tài liệu kỹ thuật: `docs/`.
 - Snapshot và thống kê là phép chiếu trong `node-red/lib/system-state.js`; hợp đồng và giới hạn truy xuất nằm tại `docs/data-model.md`. Không biến lớp dữ liệu thành nguồn quyết định hoặc command manager thứ hai.
-- `esp32/`, `backups/` và flow tuần 07 là lịch sử, không dùng làm nguồn triển khai và không sửa tùy tiện.
+- Các bản firmware và flow lịch sử được bảo toàn trong lịch sử Git, không dùng làm nguồn triển khai.
 
 Giữ ESP32 DevKit V1 và GPIO: DHT22 4, LDR 34, PIR 13, relay đèn 18, relay máy lạnh 19. Broker và namespace lấy từ `config/mqtt.json` cục bộ; ba topic là `<namespace>/telemetry`, `<namespace>/command`, `<namespace>/status`. Giữ hợp đồng JSON, `ON`/`OFF`, `HIGH`/`LOW`; không thay ngưỡng, quy tắc hoặc kiến trúc ngoài yêu cầu. Không commit cấu hình cục bộ.
 
