@@ -12,7 +12,7 @@ const req = createRequire(path.join(root, 'node-red/package.json'));
 const aedes = req('aedes');
 const mqtt = req('mqtt');
 
-test('hai runtime dùng cấu hình chính thức không nhận chéo command', { timeout: 30000 }, async (t) => {
+test('hai runtime dùng cấu hình chính thức không nhận chéo command', { timeout: 50000 }, async (t) => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'nhom04-namespaces-'));
   const broker = aedes();
   const server = net.createServer(broker.handle);
@@ -64,13 +64,21 @@ test('hai runtime dùng cấu hình chính thức không nhận chéo command', 
   await new Promise((resolve, reject) => client.subscribe(namespaces.map((ns) => `${ns}/command`), (error) => error ? reject(error) : resolve()));
   await new Promise((resolve) => setTimeout(resolve, 500));
   const publish = (topic, payload) => new Promise((resolve, reject) => client.publish(topic, JSON.stringify(payload), (error) => error ? reject(error) : resolve()));
-  for (const ns of namespaces) await publish(`${ns}/status`, { light: 'OFF', ac: 'OFF' });
+  for (const ns of namespaces) await publish(`${ns}/status`, { type: 'snapshot', light: 'OFF', ac: 'OFF' });
   await publish(`${namespaces[0]}/telemetry`, { temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH' });
   for (let i = 0; i < 50 && !received.length; i++) await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.deepEqual(received, [{ topic: `${namespaces[0]}/command`, payload: { device: 'ac', command: 'ON' } }]);
+  assert.equal(received.length, 1);
+  assert.equal(received[0].topic, `${namespaces[0]}/command`);
+  assert.equal(received[0].payload.device, 'ac');
+  assert.equal(received[0].payload.command, 'ON');
+  assert.match(received[0].payload.commandId, /^[A-Za-z0-9_-]{1,64}$/);
   await new Promise((resolve) => setTimeout(resolve, 500));
   assert.equal(received.length, 1, 'Runtime thứ hai không được phản ứng với telemetry của runtime thứ nhất');
   await publish(`${namespaces[1]}/telemetry`, { temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH' });
   for (let i = 0; i < 50 && received.length < 2; i++) await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.deepEqual(received[1], { topic: `${namespaces[1]}/command`, payload: { device: 'ac', command: 'ON' } });
+  assert.equal(received[1].topic, `${namespaces[1]}/command`);
+  assert.equal(received[1].payload.device, 'ac');
+  assert.equal(received[1].payload.command, 'ON');
+  assert.match(received[1].payload.commandId, /^[A-Za-z0-9_-]{1,64}$/);
+  assert.notEqual(received[0].payload.commandId, received[1].payload.commandId);
 });

@@ -15,7 +15,7 @@ const mqtt = localRequire('mqtt');
 
 for (const loggingFailure of [false, true]) test(
   `MQTT cô lập: AUTO, status, MANUAL; ${loggingFailure ? 'lỗi ghi log' : 'ghi log bình thường'}`,
-  { timeout: 55000 }, async (t) => {
+  { timeout: 75000 }, async (t) => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'nhom04-mqtt-'));
   const broker = aedes();
   const server = net.createServer(broker.handle);
@@ -80,7 +80,7 @@ for (const loggingFailure of [false, true]) test(
   let output = '';
   child.stdout.on('data', (chunk) => { output += chunk; });
   child.stderr.on('data', (chunk) => { output += chunk; });
-  for (let i = 0; i < 100 && !output.includes('Started flows'); i++) {
+  for (let i = 0; i < 200 && !output.includes('Started flows'); i++) {
     if (child.exitCode !== null) throw new Error(output);
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -99,19 +99,56 @@ for (const loggingFailure of [false, true]) test(
   await publish(`${ns}/telemetry`, { device: 'light', command: 'ON' });
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.deepEqual(observedCommands, [], 'Telemetry lỗi không được tạo lệnh');
-  await publish(`${ns}/status`, { light: 'OFF', ac: 'OFF' });
+  await publish(`${ns}/status`, { type: 'snapshot', light: 'OFF', ac: 'OFF' });
   await publish(`${ns}/telemetry`, { temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH' });
   const commands = () => received.filter((entry) => entry.topic === `${ns}/command`);
   for (let i = 0; i < 50 && !commands().length; i++) await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.deepEqual(commands()[0]?.payload, { device: 'ac', command: 'ON' });
-  await publish(`${ns}/status`, { light: 'OFF', ac: 'ON' });
+  const auto = commands()[0]?.payload;
+  assert.equal(auto.device, 'ac'); assert.equal(auto.command, 'ON');
+  assert.match(auto.commandId, /^[A-Za-z0-9_-]{1,64}$/);
+  await publish(`${ns}/status`, { type: 'snapshot', light: 'OFF', ac: 'ON' });
+  const ack = (command, extra = {}) => ({ type: 'ack', ...command, result: 'applied',
+    light: 'OFF', ac: 'ON', [command.device]: command.command, ...extra });
+  await publish(`${ns}/status`, ack(auto, { commandId: 'wrong-id' }));
+  await new Promise((resolve) => setTimeout(resolve, 200));
   const confirmed = () => received.some((entry) => entry.topic === `${ns}/events` &&
-    entry.payload.event === 'status' && entry.payload.reported?.ac === 'ON' && !entry.payload.pending?.ac);
+    entry.payload.event === 'command_confirmed' && entry.payload.commandId === auto.commandId);
+  assert.equal(confirmed(), false, 'Snapshot và ACK sai ID không được xác nhận');
+  assert.ok(received.some((entry) => entry.topic === `${ns}/events` &&
+    entry.payload.event === 'status' && entry.payload.pending?.ac === 'ON'));
+  await publish(`${ns}/status`, ack(auto));
   for (let i = 0; i < 50 && !confirmed(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
   assert.ok(confirmed(), 'Node-RED phải xử lý status từ client giả lập');
   await publish(`${ns}/manual-test`, { device: 'light', command: 'ON' });
   for (let i = 0; i < 50 && commands().length < 2; i++) await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.deepEqual(commands()[1]?.payload, { device: 'light', command: 'ON' });
+  const manual = commands()[1]?.payload;
+  assert.equal(manual.device, 'light'); assert.equal(manual.command, 'ON');
+  assert.match(manual.commandId, /^[A-Za-z0-9_-]{1,64}$/);
+  assert.notEqual(manual.commandId, auto.commandId);
+  await publish(`${ns}/manual-test`, { device: 'light', command: 'OFF' });
+  for (let i = 0; i < 50 && commands().length < 3; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  const replacement = commands()[2]?.payload;
+  assert.equal(replacement.command, 'OFF');
+  assert.notEqual(replacement.commandId, manual.commandId);
+  await publish(`${ns}/status`, ack(manual));
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.ok(!received.some((entry) => entry.topic === `${ns}/events` &&
+    entry.payload.event === 'command_confirmed' && entry.payload.commandId === manual.commandId));
+  await publish(`${ns}/status`, ack(replacement));
+  const replacementConfirmed = () => received.some((entry) => entry.topic === `${ns}/events` &&
+    entry.payload.event === 'command_confirmed' && entry.payload.commandId === replacement.commandId);
+  for (let i = 0; i < 50 && !replacementConfirmed(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(replacementConfirmed());
+  await publish(`${ns}/status`, ack(replacement));
+  await publish(`${ns}/manual-test`, { device: 'light', command: 'ON' });
+  for (let i = 0; i < 50 && commands().length < 4; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  const timeoutCommand = commands()[3]?.payload;
+  const timedOut = () => received.some((entry) => entry.topic === `${ns}/events` &&
+    entry.payload.event === 'pending_timeout' && entry.payload.commandId === timeoutCommand.commandId);
+  for (let i = 0; i < 120 && !timedOut(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(timedOut(), 'Lệnh không ACK phải timeout sau 10 giây');
+  assert.equal(received.filter((entry) => entry.topic === `${ns}/events` &&
+    entry.payload.event === 'command_confirmed' && entry.payload.commandId === replacement.commandId).length, 1);
   if (loggingFailure) {
     assert.match(output, /ENOTDIR|EEXIST|mkdir|not a directory/i);
   } else {

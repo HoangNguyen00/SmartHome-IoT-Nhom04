@@ -23,6 +23,8 @@ Cảm biến → ESP32 → MQTT → Node-RED → Dashboard
 
 Project dùng PlatformIO/Arduino, Wokwi, Node.js, Node-RED và FlowFuse Dashboard. Broker mẫu là `broker.hivemq.com:1883`; ba topic được tạo từ namespace riêng trong cấu hình MQTT.
 
+Lệnh AUTO và MANUAL có `commandId`; ESP32 trả ACK không retain sau khi thực hiện relay, còn snapshot trạng thái được phân biệt riêng. Node-RED chỉ xác nhận khi ACK khớp lệnh; xem [giao thức MQTT](docs/mqtt-protocol.md) để cập nhật đồng thời firmware và flow.
+
 ## Cấu trúc
 
 ```text

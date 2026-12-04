@@ -24,8 +24,8 @@ bool publishMessage(const char* topic, const char* payload, bool retained) {
 }
 
 void publishStatus() {
-  char payload[64];
-  snprintf(payload, sizeof(payload), "{\"light\":\"%s\",\"ac\":\"%s\"}",
+  char payload[80];
+  snprintf(payload, sizeof(payload), "{\"type\":\"snapshot\",\"light\":\"%s\",\"ac\":\"%s\"}",
            lightIsOn() ? "ON" : "OFF", acIsOn() ? "ON" : "OFF");
   if (publishMessage(TOPIC_STATUS, payload, true)) statusPending = false;
 }
@@ -37,7 +37,25 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   if (error) { Serial.printf("[MQTT] JSON không hợp lệ: %s\r\n", error.c_str()); return; }
   const char* device = doc["device"];
   const char* command = doc["command"];
+  const char* commandId = doc["commandId"];
+  if (!device || !command || !commandId ||
+      doc["device"].as<JsonString>().size() != strlen(device) ||
+      doc["command"].as<JsonString>().size() != strlen(command) ||
+      doc["commandId"].as<JsonString>().size() != strlen(commandId) ||
+      strlen(commandId) == 0 || strlen(commandId) > 64) {
+    Serial.println("[MQTT] Command ID không hợp lệ."); return;
+  }
+  for (const char* c = commandId; *c; ++c) {
+    if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') ||
+          (*c >= '0' && *c <= '9') || *c == '-' || *c == '_')) {
+      Serial.println("[MQTT] Command ID không hợp lệ."); return;
+    }
+  }
   if (!devicesApply(device, command)) { Serial.println("[MQTT] Thiết bị hoặc lệnh không hợp lệ."); return; }
+  char ack[256];
+  snprintf(ack, sizeof(ack), "{\"type\":\"ack\",\"commandId\":\"%s\",\"device\":\"%s\",\"command\":\"%s\",\"result\":\"applied\",\"light\":\"%s\",\"ac\":\"%s\"}",
+           commandId, device, command, lightIsOn() ? "ON" : "OFF", acIsOn() ? "ON" : "OFF");
+  publishMessage(TOPIC_STATUS, ack, false);
   Serial.printf("[MQTT] Lệnh: %s %s\r\n", device, command);
   statusPending = true;
 }

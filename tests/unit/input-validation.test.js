@@ -57,6 +57,7 @@ test('status sai cấu trúc không được chuyển tới state hoặc Dashboa
   assert.equal(run(validator, { payload: { light: 'ON', ac: 'BAD' } }), null);
   assert.equal(run(validator, { payload: '{' }), null);
   assert.equal(run(validator, { topic: 'iot/test-02b/telemetry', payload: { light: 'ON', ac: 'OFF' } }), null);
-  assert.deepEqual(run(validator, { payload: '{"light":"ON","ac":"OFF"}' }).payload,
-    { light: 'ON', ac: 'OFF' });
+  assert.equal(run(validator, { payload: { light: 'ON', ac: 'OFF' } }), null);
+  assert.deepEqual(run(validator, { payload: '{"type":"snapshot","light":"ON","ac":"OFF"}' }).payload,
+    { type: 'snapshot', light: 'ON', ac: 'OFF' });
 });

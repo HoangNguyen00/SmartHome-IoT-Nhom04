@@ -14,5 +14,6 @@ module.exports = {
   nodesDir: path.join(__dirname, "node_modules", "@flowfuse", "node-red-dashboard"),
   uiPort: process.env.PORT || 1880,
   editorTheme: { projects: { enabled: false } },
-  functionExternalModules: true
+  functionExternalModules: true,
+  functionGlobalContext: { CommandTracker: require("./lib/command-tracker").CommandTracker }
 };
