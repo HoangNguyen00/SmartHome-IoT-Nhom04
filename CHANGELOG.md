@@ -2,6 +2,8 @@
 
 ## Chưa phát hành
 
+- Đồng bộ session và revision giữa Node-RED và ESP32; đối chiếu ACK, giới hạn lệnh trùng và phục hồi AUTO sau timeout có điều kiện.
+
 - Tách firmware thành module cảm biến, relay, MQTT và điều phối; dùng một cấu hình MQTT cục bộ cho firmware và Node-RED.
 - Tổ chức lại project PlatformIO/Wokwi, flow Node-RED và bộ test; giữ nguyên firmware và nội dung flow tuần 08.
 - Bổ sung runtime Node-RED cục bộ với dependency khóa phiên bản và tài liệu nền tảng.

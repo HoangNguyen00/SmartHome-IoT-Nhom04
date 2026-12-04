@@ -16,6 +16,8 @@ class CommandTracker {
     this.sessionId = null;
     this.verified = false;
     this.challenge = null;
+    this.expectedSession = null;
+    this.retiredSessions = new Set();
     this.revision = -1;
     this.reported = { light: null, ac: null };
     this.desired = { light: null, ac: null };
@@ -33,8 +35,10 @@ class CommandTracker {
     return event;
   }
 
-  beginSync() {
+  beginSync(expectedSession = null) {
+    if (expectedSession !== null && !validId(expectedSession)) throw Error('SessionId không hợp lệ');
     this.verified = false;
+    this.expectedSession = expectedSession;
     this.challenge = this.randomId();
     if (!validId(this.challenge)) throw Error('Định danh đồng bộ không hợp lệ');
     for (const device of DEVICES) {
@@ -58,9 +62,18 @@ class CommandTracker {
         !DEVICES.every((device) => STATES.includes(payload[device]))) return false;
     if (retained) return false;
     if (payload.requestId !== this.challenge || !this.challenge) return false;
+    if (this.expectedSession && payload.sessionId !== this.expectedSession) return false;
+    if (this.retiredSessions.has(payload.sessionId)) return false;
     if (payload.sessionId === this.sessionId && payload.revision < this.revision) return false;
+    if (payload.sessionId === this.sessionId && payload.revision === this.revision &&
+        DEVICES.some((device) => this.reported[device] !== null &&
+          this.reported[device] !== payload[device])) return false;
     const changed = this.sessionId !== payload.sessionId;
     if (changed) {
+      if (this.sessionId) {
+        this.retiredSessions.add(this.sessionId);
+        if (this.retiredSessions.size > 32) this.retiredSessions.delete(this.retiredSessions.values().next().value);
+      }
       for (const device of DEVICES) {
         if (this.pending[device]) this.event('command_superseded', { ...this.pending[device], reason: 'session_changed' });
         this.pending[device] = null;
@@ -74,6 +87,7 @@ class CommandTracker {
     this.reported = { light: payload.light, ac: payload.ac };
     this.verified = true;
     this.challenge = null;
+    this.expectedSession = null;
     return true;
   }
 
@@ -111,7 +125,7 @@ class CommandTracker {
     if (!DEVICES.includes(device) || !STATES.includes(target) || !this.verified || mode !== 'AUTO' ||
         !Number.isFinite(telemetryAt) || now - telemetryAt < 0 || now - telemetryAt >= 30000 ||
         !Number.isFinite(reportedAt) || now - reportedAt < 0 || now - reportedAt >= 30000 ||
-        !failed || failed.source !== 'automation' || failed.command !== target ||
+        !failed || failed.recoverable === false || failed.source !== 'automation' || failed.command !== target ||
         this.desired[device] !== target || this.reported[device] === target || this.recoveryUsed[device] ||
         this.pending[device]) return null;
     const result = this.issue(device, target, 'automation', true);

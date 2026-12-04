@@ -61,6 +61,17 @@ function runFunction(functionNode, msg, options = {}) {
   const sent = [];
   const timers = [];
   const clock = options.clock;
+  if (functionNode.name === "Automation + State - Week 08" && context.get("automation") &&
+      !context.get("commandTracker") && !options.unverified) {
+    const tracker = new CommandTracker({ clock: clock ? clock.now : () => Date.now() });
+    const state = context.get("automation");
+    tracker.sessionId = "test-session";
+    tracker.verified = true;
+    tracker.revision = 0;
+    tracker.reported = { ...state.reported };
+    tracker.desired = { light: state.light, ac: state.ac };
+    context.set("commandTracker", tracker);
+  }
   const runtimeNode = {
     warn: () => {},
     status: () => {},
@@ -253,14 +264,17 @@ test("snapshot retained hoặc mới không ACK pending; ACK đúng mới xác n
   const context = store({ automation: automationState() });
   const command = runFunction(automation, { topic: "control/manual",
     payload: { device: "light", command: "ON" } }, { context }).result[0][0].payload;
-  const status = { topic: "iot/test-02b/status", payload: { type: "snapshot", light: "ON", ac: "OFF" } };
+  const tracker = context.get("commandTracker");
+  tracker.challenge = "request-1";
+  const status = { topic: "iot/test-02b/status", payload: { type: "snapshot", requestId: "request-1",
+    sessionId: "test-session", revision: 0, light: "ON", ac: "OFF" } };
 
   runFunction(automation, { ...status, retain: true }, { context });
   assert.equal(context.get("automation").pending.light, "ON");
   runFunction(automation, { ...status, retain: false }, { context });
   assert.equal(context.get("automation").pending.light, "ON");
   runFunction(automation, { ...status, retain: false, payload: {
-    type: "ack", ...command, result: "applied", light: "ON", ac: "OFF"
+    type: "ack", ...command, result: "applied", revision: 1, light: "ON", ac: "OFF"
   } }, { context });
   assert.equal(context.get("automation").pending.light, undefined);
   assert.equal(context.get("automation").reported.light, "ON");
@@ -369,11 +383,16 @@ test("firmware giữ đúng GPIO, MQTT contract và không có AUTO cục bộ",
   assert.match(firmware, /publishMessage\(TOPIC_TELEMETRY, payload, false\)/);
   assert.match(firmware, /publishMessage\(TOPIC_STATUS, payload, true\)/);
   assert.match(firmware, /publishMessage\(TOPIC_STATUS, ack, false\)/);
-  assert.match(firmware, /mqtt\.setBufferSize\(512\)/);
-  // Topic is capped at 128 bytes; even a 64-byte ID leaves ample MQTT framing space.
+  assert.match(firmware, /mqtt\.setBufferSize\(768\)/);
+  // Topic is capped at 128 bytes; include maximal IDs, revision and MQTT framing.
   const maxAck = JSON.stringify({ type: "ack", commandId: "x".repeat(64),
-    device: "light", command: "OFF", result: "applied", light: "OFF", ac: "OFF" });
-  assert.ok(Buffer.byteLength(maxAck) + 128 + 7 < 512);
+    sessionId: "s".repeat(64), device: "light", command: "OFF",
+    result: "rejected", revision: 4294967295, light: "OFF", ac: "OFF" });
+  const maxSnapshot = JSON.stringify({ type: "snapshot", requestId: "r".repeat(64),
+    sessionId: "s".repeat(64), revision: 4294967295, light: "OFF", ac: "OFF" });
+  assert.ok(Buffer.byteLength(maxAck) + 1 <= 384);
+  assert.ok(Buffer.byteLength(maxSnapshot) + 1 <= 320);
+  for (const payload of [maxAck, maxSnapshot]) assert.ok(Buffer.byteLength(payload) + 128 + 7 < 768);
   assert.match(firmware, /mqtt\.subscribe\(TOPIC_COMMAND\)/);
   assert.match(firmware, /strcmp\(device, "light"\)/);
   assert.match(firmware, /strcmp\(device, "ac"\)/);
@@ -582,7 +601,7 @@ test("timeout đúng 10 giây, ACK trễ tạo recovered và không lặp", () =
 
   const ack = runFunction(automation, {
     topic: "iot/test-02b/status", retain: false,
-    payload: { type: "ack", ...execution.result[0][0].payload, result: "applied", light: "ON", ac: "OFF" }
+    payload: { type: "ack", ...execution.result[0][0].payload, result: "applied", revision: 1, light: "ON", ac: "OFF" }
   }, { context, clock }).result;
   assert.equal(ack[1].payload.event, "pending_recovered");
   assert.equal(context.get("automation").pending.light, undefined);
@@ -599,13 +618,17 @@ test("command mới thay command cũ và timer cũ không phát cảnh báo", ()
   const second = runFunction(automation, {
     topic: "control/manual", payload: { device: "light", command: "OFF" }
   }, { context, clock });
+  assert.equal(second.sent.length, 1);
+  assert.equal(second.sent[0][1].payload.event, "command_superseded");
+  assert.equal(second.sent[0][1].payload.commandId, first.result[0][0].payload.commandId);
   clock.tick(9000);
   assert.equal(first.sent.length, 0);
-  assert.equal(second.sent.length, 0);
+  assert.equal(second.sent.length, 1);
   clock.tick(1000);
   assert.equal(first.sent.length, 0);
-  assert.equal(second.sent.length, 1);
-  assert.equal(second.sent[0][1].payload.command, "OFF");
+  assert.equal(second.sent.length, 2);
+  assert.equal(second.sent[1][1].payload.command, "OFF");
+  assert.equal(second.sent[1][1].payload.event, "pending_timeout");
 });
 
 test("hai lệnh cùng hạn vẫn phát timeout riêng theo commandId", () => {
@@ -620,6 +643,157 @@ test("hai lệnh cùng hạn vẫn phát timeout riêng theo commandId", () => {
   assert.equal(light.sent[0][1].payload.commandId, light.result[0][0].payload.commandId);
   assert.equal(ac.sent[0][1].payload.commandId, ac.result[0][0].payload.commandId);
   assert.deepEqual(context.get("automation").pending, {});
+});
+
+test("AUTO chỉ phục hồi một lần khi telemetry và reported còn mới", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  const flowContext = store({ controlMode: "AUTO" });
+  const first = runFunction(automation, telemetry({ temperature: 31 }), { context, clock, flow: flowContext });
+  assert.equal(first.result[0][0].payload.device, "ac");
+  clock.tick(10000);
+  runFunction(automation, { topic: "control/session",
+    payload: { sessionId: "test-session", revision: 0 } }, { context, clock, flow: flowContext });
+  const retry = runFunction(automation, telemetry({ temperature: 31 }), { context, clock, flow: flowContext });
+  assert.equal(retry.result[0][0].payload.device, "ac");
+  assert.notEqual(retry.result[0][0].payload.commandId, first.result[0][0].payload.commandId);
+  clock.tick(10000);
+  runFunction(automation, { topic: "control/session",
+    payload: { sessionId: "test-session", revision: 0 } }, { context, clock, flow: flowContext });
+  assert.equal(runFunction(automation, telemetry({ temperature: 31 }), { context, clock, flow: flowContext }).result[0], null);
+});
+
+test("không phục hồi AUTO sau khi chuyển MANUAL hoặc trạng thái đã cũ", () => {
+  const automation = find("Automation + State - Week 08");
+  for (const mode of ["MANUAL", "AUTO"]) {
+    const clock = fakeClock();
+    const context = store({ automation: automationState() });
+    const flowContext = store({ controlMode: "AUTO" });
+    runFunction(automation, telemetry({ temperature: 31 }), { context, clock, flow: flowContext });
+    clock.tick(10000);
+    flowContext.set("controlMode", mode);
+    if (mode === "MANUAL") runFunction(automation, { topic: "control/session",
+      payload: { sessionId: "test-session", revision: 0 } }, { context, clock, flow: flowContext });
+    else context.get("automation").lastReportedAt = clock.now() - 30000;
+    assert.equal(runFunction(automation, telemetry({ temperature: 31 }), { context, clock, flow: flowContext }).result[0], null);
+  }
+});
+
+test("MANUAL không được xếp hàng khi chưa xác minh; chỉ sync đúng request mới sẵn sàng", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  const flowContext = store({ controlMode: "MANUAL" });
+  const options = { context, clock, flow: flowContext, unverified: true };
+  const manual = runFunction(automation, { topic: "control/manual",
+    payload: { device: "light", command: "ON" } }, options);
+  assert.equal(manual.result[0], null);
+  assert.equal(manual.sent[0][1].payload.event, "command_rejected");
+  const sync = runFunction(automation, { topic: "control/mqtt", payload: "connected" }, options).result;
+  const requestId = sync[0][0].payload.requestId;
+  const snapshot = { type: "snapshot", requestId, sessionId: "live-session", revision: 0, light: "OFF", ac: "OFF" };
+  const status = { topic: testEnv.MQTT_STATUS_TOPIC, payload: snapshot };
+  assert.equal(runFunction(automation, { ...status, retain: true }, options).result, null);
+  const wrong = runFunction(automation, { ...status, payload: { ...snapshot, requestId: "wrong" } }, options).result;
+  assert.equal(context.get("commandTracker").verified, false);
+  if (wrong) assert.equal(wrong[0][0].payload.type, "sync");
+  const currentRequestId = context.get("commandTracker").challenge;
+  const accepted = runFunction(automation, { ...status, payload: { ...snapshot, requestId: currentRequestId } }, options).result;
+  assert.equal(accepted[0], null, "Không được phát lại MANUAL cũ khi sync xong");
+  assert.equal(accepted[1].payload.verified, true);
+  assert.equal(flowContext.get("verifiedDeviceSession"), "live-session");
+  assert.equal(context.get("commandTracker").pending.light, null);
+});
+
+test("lệnh AUTO cũ không được phục hồi sau khi đã chuyển MANUAL", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  const flowContext = store({ controlMode: "AUTO" });
+  const options = { context, clock, flow: flowContext };
+  runFunction(automation, telemetry({ temperature: 31 }), options);
+  flowContext.set("controlMode", "MANUAL");
+  runFunction(automation, { topic: "control/mode", payload: "MANUAL" }, options);
+  clock.tick(10000);
+  assert.equal(context.get("commandTracker").lastTimedOut.ac.recoverable, false);
+  flowContext.set("controlMode", "AUTO");
+  runFunction(automation, { topic: "control/mode", payload: "AUTO" }, options);
+  assert.equal(context.get("commandTracker").lastTimedOut.ac.recoverable, false);
+  assert.equal(context.get("automation").ac, "OFF");
+});
+
+test("khi quay AUTO trước timeout, lệnh mới phải dựa trên telemetry mới", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  const flowContext = store({ controlMode: "AUTO" });
+  const options = { context, clock, flow: flowContext };
+  const first = runFunction(automation, telemetry({ temperature: 31 }), options).result[0][0].payload;
+  flowContext.set("controlMode", "MANUAL");
+  runFunction(automation, { topic: "control/mode", payload: "MANUAL" }, options);
+  flowContext.set("controlMode", "AUTO");
+  runFunction(automation, { topic: "control/mode", payload: "AUTO" }, options);
+  clock.tick(10000);
+  assert.equal(context.get("automation").ac, "OFF");
+  const fresh = runFunction(automation, telemetry({ temperature: 31 }), options).result[0][0].payload;
+  assert.notEqual(fresh.commandId, first.commandId);
+  assert.equal(fresh.command, "ON");
+});
+
+test("snapshot đã xác minh đồng bộ desired của tracker và state machine", () => {
+  const automation = find("Automation + State - Week 08");
+  const context = store({ automation: automationState() });
+  const flowContext = store({ controlMode: "AUTO" });
+  runFunction(automation, { topic: "control/invalid-telemetry", payload: "bad" }, { context, flow: flowContext });
+  const tracker = context.get("commandTracker");
+  const sync = tracker.beginSync("test-session");
+  runFunction(automation, { topic: testEnv.MQTT_STATUS_TOPIC, payload: {
+    type: "snapshot", requestId: sync.requestId, sessionId: "test-session",
+    revision: 1, light: "ON", ac: "OFF"
+  } }, { context, flow: flowContext });
+  assert.equal(context.get("automation").light, "ON");
+  assert.equal(tracker.desired.light, "ON");
+});
+
+test("mất MQTT hủy pending; ACK và timer phiên cũ không tác động phiên mới", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  const flowContext = store({ controlMode: "MANUAL" });
+  const options = { context, clock, flow: flowContext };
+  const sent = runFunction(automation, { topic: "control/manual",
+    payload: { device: "light", command: "ON" } }, options);
+  const oldCommand = sent.result[0][0].payload;
+  const disconnected = runFunction(automation, { topic: "control/mqtt", payload: "disconnected" }, options);
+  assert.equal(disconnected.sent[0][1].payload.event, "command_superseded");
+  assert.equal(context.get("commandTracker").verified, false);
+  const sync = runFunction(automation, { topic: "control/mqtt", payload: "connected" }, options).result;
+  const requestId = sync[0][0].payload.requestId;
+  runFunction(automation, { topic: testEnv.MQTT_STATUS_TOPIC, payload: {
+    type: "snapshot", requestId, sessionId: "new-session", revision: 0, light: "OFF", ac: "OFF"
+  } }, options);
+  clock.tick(10000);
+  assert.equal(sent.sent.length, 0, "Timer phiên cũ không được phát timeout");
+  assert.equal(runFunction(automation, { topic: testEnv.MQTT_STATUS_TOPIC, payload: {
+    type: "ack", ...oldCommand, result: "applied", revision: 1, light: "ON", ac: "OFF"
+  } }, options).result, null);
+  assert.equal(context.get("commandTracker").sessionId, "new-session");
+  assert.equal(context.get("automation").reported.light, "OFF");
+});
+
+test("MANUAL không phát khi telemetry phiên đã quá hạn 30 giây", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState(), lastSessionTelemetryAt: clock.now() });
+  const options = { context, clock, flow: store({ controlMode: "MANUAL" }) };
+  runFunction(automation, { topic: "control/invalid-telemetry", payload: "bad" }, options);
+  clock.tick(30000);
+  const manual = runFunction(automation, { topic: "control/manual",
+    payload: { device: "light", command: "ON" } }, options);
+  assert.equal(manual.result[0], null);
+  assert.equal(context.get("commandTracker").verified, false);
+  assert.equal(manual.sent.at(-1)[1].payload.reason, "device_unverified");
 });
 
 test("telemetry retained, thiếu trường và ngoài phạm vi không sinh command", () => {

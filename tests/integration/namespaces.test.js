@@ -60,12 +60,23 @@ test('hai runtime dùng cấu hình chính thức không nhận chéo command', 
   client = mqtt.connect(`mqtt://127.0.0.1:${port}`);
   await once(client, 'connect');
   const received = [];
-  client.on('message', (topic, data) => received.push({ topic, payload: JSON.parse(data.toString()) }));
+  client.on('message', (topic, data) => {
+    const payload = JSON.parse(data.toString());
+    const index = namespaces.findIndex((ns) => topic === `${ns}/command`);
+    if (index >= 0 && payload.type === 'sync') {
+      client.publish(`${namespaces[index]}/status`, JSON.stringify({
+        type: 'snapshot', requestId: payload.requestId, sessionId: `session-${index}`,
+        revision: 0, light: 'OFF', ac: 'OFF'
+      }));
+    } else if (payload.commandId) received.push({ topic, payload });
+  });
   await new Promise((resolve, reject) => client.subscribe(namespaces.map((ns) => `${ns}/command`), (error) => error ? reject(error) : resolve()));
   await new Promise((resolve) => setTimeout(resolve, 500));
   const publish = (topic, payload) => new Promise((resolve, reject) => client.publish(topic, JSON.stringify(payload), (error) => error ? reject(error) : resolve()));
-  for (const ns of namespaces) await publish(`${ns}/status`, { type: 'snapshot', light: 'OFF', ac: 'OFF' });
-  await publish(`${namespaces[0]}/telemetry`, { temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH' });
+  for (let i = 0; i < namespaces.length; i++) await publish(`${namespaces[i]}/telemetry`,
+    { temperature: 28, humidity: 40, ldr: 1000, pir: 'HIGH', sessionId: `session-${i}`, revision: 0 });
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  await publish(`${namespaces[0]}/telemetry`, { temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH', sessionId: 'session-0', revision: 0 });
   for (let i = 0; i < 50 && !received.length; i++) await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal(received.length, 1);
   assert.equal(received[0].topic, `${namespaces[0]}/command`);
@@ -74,7 +85,7 @@ test('hai runtime dùng cấu hình chính thức không nhận chéo command', 
   assert.match(received[0].payload.commandId, /^[A-Za-z0-9_-]{1,64}$/);
   await new Promise((resolve) => setTimeout(resolve, 500));
   assert.equal(received.length, 1, 'Runtime thứ hai không được phản ứng với telemetry của runtime thứ nhất');
-  await publish(`${namespaces[1]}/telemetry`, { temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH' });
+  await publish(`${namespaces[1]}/telemetry`, { temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH', sessionId: 'session-1', revision: 0 });
   for (let i = 0; i < 50 && received.length < 2; i++) await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal(received[1].topic, `${namespaces[1]}/command`);
   assert.equal(received[1].payload.device, 'ac');

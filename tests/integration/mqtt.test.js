@@ -48,13 +48,23 @@ for (const loggingFailure of [false, true]) test(
   const uiPort = probe.address().port;
   await new Promise((resolve) => probe.close(resolve));
   const ns = `integration/${process.pid}/${Date.now()}`;
+  let sessionId = 'integration-session';
+  let revision = 0;
   const observedCommands = [];
   broker.on('publish', (packet) => {
-    if (packet.topic === `${ns}/command`) observedCommands.push(packet.payload.toString());
+    if (packet.topic === `${ns}/command`) {
+      const message = JSON.parse(packet.payload.toString());
+      if (message.commandId) observedCommands.push(message);
+    }
   });
   await new Promise((resolve, reject) => broker.publish({
     cmd: 'publish', qos: 0, retain: true, topic: `${ns}/telemetry`,
     payload: Buffer.from(JSON.stringify({ temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH' }))
+  }, (error) => error ? reject(error) : resolve()));
+  await new Promise((resolve, reject) => broker.publish({
+    cmd: 'publish', qos: 0, retain: true, topic: `${ns}/status`,
+    payload: Buffer.from(JSON.stringify({ type: 'snapshot', sessionId: 'old-retained',
+      requestId: 'old-request', revision: 999, light: 'ON', ac: 'ON' }))
   }, (error) => error ? reject(error) : resolve()));
   const flow = JSON.parse(fs.readFileSync(path.join(root, 'node-red/flows.json'), 'utf8'));
   flow.push({ id: 'aa00000000000001', type: 'mqtt in', z: '1704257105cf8767', name: 'Test manual',
@@ -90,35 +100,58 @@ for (const loggingFailure of [false, true]) test(
   client = mqtt.connect(`mqtt://127.0.0.1:${mqttPort}`);
   await once(client, 'connect');
   const received = [];
-  client.on('message', (topic, payload) => received.push({ topic,
-    payload: topic === `${ns}/watchdog` ? payload.toString() : JSON.parse(payload.toString()) }));
+  client.on('message', (topic, payload) => {
+    const value = topic === `${ns}/watchdog` ? payload.toString() : JSON.parse(payload.toString());
+    received.push({ topic, payload: value });
+    if (topic === `${ns}/command` && value.type === 'sync') {
+      client.publish(`${ns}/status`, JSON.stringify({ type: 'snapshot', requestId: value.requestId,
+        sessionId, revision, light: 'OFF', ac: 'OFF' }));
+    }
+  });
   await new Promise((resolve, reject) => client.subscribe([`${ns}/command`, `${ns}/events`, `${ns}/watchdog`], (error) => error ? reject(error) : resolve()));
   await new Promise((resolve) => setTimeout(resolve, 500));
-  const publish = (topic, payload) => new Promise((resolve, reject) => client.publish(topic, JSON.stringify(payload), (error) => error ? reject(error) : resolve()));
+  const publish = (topic, payload) => new Promise((resolve, reject) => client.publish(topic,
+    JSON.stringify(topic.endsWith('/status') || topic.endsWith('/telemetry') ?
+      { sessionId, revision, ...payload } : payload), (error) => error ? reject(error) : resolve()));
   assert.deepEqual(observedCommands, [], 'Telemetry retained không được tạo lệnh AUTO');
+  assert.ok(!received.some((entry) => entry.topic === `${ns}/events` && entry.payload.verified === true),
+    'Snapshot retained không được xác minh thiết bị');
   await publish(`${ns}/telemetry`, { device: 'light', command: 'ON' });
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.deepEqual(observedCommands, [], 'Telemetry lỗi không được tạo lệnh');
-  await publish(`${ns}/status`, { type: 'snapshot', light: 'OFF', ac: 'OFF' });
+  await publish(`${ns}/telemetry`, { temperature: 28, humidity: 40, ldr: 1000, pir: 'HIGH' });
+  const synced = () => received.some((entry) => entry.topic === `${ns}/events` &&
+    entry.payload.event === 'status' && entry.payload.verified === true);
+  for (let i = 0; i < 80 && !synced(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(synced(), `Runtime phải đồng bộ bằng requestId: ${JSON.stringify(received)} | ${output}`);
   await publish(`${ns}/telemetry`, { temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH' });
-  const commands = () => received.filter((entry) => entry.topic === `${ns}/command`);
+  const commands = () => received.filter((entry) => entry.topic === `${ns}/command` && entry.payload.commandId);
   for (let i = 0; i < 50 && !commands().length; i++) await new Promise((resolve) => setTimeout(resolve, 100));
   const auto = commands()[0]?.payload;
   assert.equal(auto.device, 'ac'); assert.equal(auto.command, 'ON');
   assert.match(auto.commandId, /^[A-Za-z0-9_-]{1,64}$/);
   await publish(`${ns}/status`, { type: 'snapshot', light: 'OFF', ac: 'ON' });
-  const ack = (command, extra = {}) => ({ type: 'ack', ...command, result: 'applied',
+  const ack = (command, extra = {}) => ({ type: 'ack', ...command, result: 'applied', revision: ++revision,
     light: 'OFF', ac: 'ON', [command.device]: command.command, ...extra });
   await publish(`${ns}/status`, ack(auto, { commandId: 'wrong-id' }));
+  await publish(`${ns}/status`, ack(auto, { sessionId: 'wrong-session' }));
   await new Promise((resolve) => setTimeout(resolve, 200));
   const confirmed = () => received.some((entry) => entry.topic === `${ns}/events` &&
     entry.payload.event === 'command_confirmed' && entry.payload.commandId === auto.commandId);
   assert.equal(confirmed(), false, 'Snapshot và ACK sai ID không được xác nhận');
   assert.ok(received.some((entry) => entry.topic === `${ns}/events` &&
-    entry.payload.event === 'status' && entry.payload.pending?.ac === 'ON'));
+    entry.payload.pending?.ac === 'ON'));
   await publish(`${ns}/status`, ack(auto));
   for (let i = 0; i < 50 && !confirmed(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
   assert.ok(confirmed(), 'Node-RED phải xử lý status từ client giả lập');
+  const confirmation = received.find((entry) => entry.topic === `${ns}/events` &&
+    entry.payload.event === 'command_confirmed' && entry.payload.commandId === auto.commandId).payload;
+  assert.equal(confirmation.source, 'automation');
+  assert.equal(confirmation.sessionId, sessionId);
+  assert.equal(confirmation.result, 'confirmed');
+  assert.ok(Number.isFinite(confirmation.issuedAt));
+  assert.ok(Number.isFinite(confirmation.confirmedAt));
+  assert.ok(Number.isFinite(confirmation.latencyMs) && confirmation.latencyMs >= 0);
   await publish(`${ns}/manual-test`, { device: 'light', command: 'ON' });
   for (let i = 0; i < 50 && commands().length < 2; i++) await new Promise((resolve) => setTimeout(resolve, 100));
   const manual = commands()[1]?.payload;
@@ -149,14 +182,38 @@ for (const loggingFailure of [false, true]) test(
   assert.ok(timedOut(), 'Lệnh không ACK phải timeout sau 10 giây');
   assert.equal(received.filter((entry) => entry.topic === `${ns}/events` &&
     entry.payload.event === 'command_confirmed' && entry.payload.commandId === replacement.commandId).length, 1);
+  const countBeforeReconnect = commands().length;
+  const oldSession = sessionId;
+  sessionId = 'integration-session-after-reboot';
+  revision = 0;
+  await publish(`${ns}/telemetry`, { temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH' });
+  const resynced = () => received.some((entry) => entry.topic === `${ns}/events` &&
+    entry.payload.event === 'status' && entry.payload.verified === true && entry.payload.sessionId === sessionId);
+  for (let i = 0; i < 80 && !resynced(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(resynced(), 'Phiên mới phải được xác minh bằng sync');
+  await publish(`${ns}/status`, { type: 'ack', ...timeoutCommand, sessionId: oldSession,
+    revision: 99, result: 'applied', light: 'ON', ac: 'OFF' });
+  await publish(`${ns}/telemetry`, { temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH' });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(commands().length, countBeforeReconnect, 'Không phát lại lệnh MANUAL sau reconnect');
+  assert.ok(!received.some((entry) => entry.topic === `${ns}/events` &&
+    entry.payload.event === 'command_confirmed' && entry.payload.commandId === timeoutCommand.commandId));
   if (loggingFailure) {
     assert.match(output, /ENOTDIR|EEXIST|mkdir|not a directory/i);
   } else {
     const sensorLog = path.join(logDir, 'sensor_history.jsonl');
     for (let i = 0; i < 50 && !fs.existsSync(sensorLog); i++) await new Promise((resolve) => setTimeout(resolve, 100));
-    const record = JSON.parse(fs.readFileSync(sensorLog, 'utf8').trim().split(/\r?\n/)[0]);
-    assert.equal(record.temperature, 31);
+    const records = fs.readFileSync(sensorLog, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    const record = records.find((entry) => entry.temperature === 31);
+    assert.ok(record, 'Telemetry hợp lệ phải được ghi vào log');
     assert.match(record.timestamp, /^\d{4}-\d\d-\d\dT.*Z$/);
+    const eventLog = path.join(logDir, 'automation_history.jsonl');
+    for (let i = 0; i < 50 && (!fs.existsSync(eventLog) ||
+      !fs.readFileSync(eventLog, 'utf8').includes(auto.commandId)); i++)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    const logged = fs.readFileSync(eventLog, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    assert.ok(logged.some((entry) => entry.event === 'command_confirmed' &&
+      entry.commandId === auto.commandId && Number.isFinite(entry.latencyMs)));
     await new Promise((resolve) => setTimeout(resolve, 8000));
     await publish(`${ns}/telemetry`, { temperature: 'lỗi' });
     const lost = () => received.some((entry) => entry.topic === `${ns}/watchdog` && /Mất telemetry/.test(entry.payload));

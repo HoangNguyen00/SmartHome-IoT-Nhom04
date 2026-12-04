@@ -149,3 +149,23 @@ test('ACK lỗi định dạng, retained và revision sai không xác nhận', (
   assert.equal(tracker.acknowledge({ ...ack(cmd, 1), revision: 1.2 }), false);
   assert.equal(tracker.pending.light.commandId, cmd.commandId);
 });
+
+test('đồng bộ chỉ nhận phiên mong đợi, không quay về phiên đã thay thế', () => {
+  const { tracker } = setup();
+  const request = tracker.beginSync('session-2');
+  const snapshot = { type: 'snapshot', requestId: request.requestId, sessionId: 'session-2',
+    revision: 0, light: 'OFF', ac: 'OFF' };
+  assert.equal(tracker.snapshot({ ...snapshot, sessionId: 'session-1' }), false);
+  assert.equal(tracker.snapshot(snapshot, true), false);
+  assert.equal(tracker.snapshot(snapshot), true);
+  const next = tracker.beginSync('session-1');
+  assert.equal(tracker.snapshot({ ...snapshot, requestId: next.requestId, sessionId: 'session-1' }), false);
+});
+
+test('snapshot cùng revision nhưng mâu thuẫn không ghi đè reported', () => {
+  const { tracker } = setup();
+  const request = tracker.beginSync('session-1');
+  assert.equal(tracker.snapshot({ type: 'snapshot', requestId: request.requestId,
+    sessionId: 'session-1', revision: 0, light: 'ON', ac: 'OFF' }), false);
+  assert.equal(tracker.reported.light, 'OFF');
+});

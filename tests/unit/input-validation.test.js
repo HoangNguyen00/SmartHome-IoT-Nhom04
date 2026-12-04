@@ -38,7 +38,7 @@ test('ghi log dùng thư mục runtime project, không phụ thuộc thư mục 
 
 test('telemetry lỗi, retained và giả dạng command không đi vào luồng hợp lệ', () => {
   const validator = byName('Kiểm tra telemetry');
-  const good = { temperature: 31, humidity: 40, ldr: 2001, pir: 'HIGH' };
+  const good = { temperature: 31, humidity: 40, ldr: 2001, pir: 'HIGH', sessionId: 'session-1', revision: 0 };
   for (const payload of ['{', {}, { ...good, temperature: -41 },
     { ...good, temperature: 81 }, { ...good, humidity: 101 },
     { ...good, ldr: 1.2 }, { ...good, pir: 'YES' }]) {
@@ -58,6 +58,6 @@ test('status sai cấu trúc không được chuyển tới state hoặc Dashboa
   assert.equal(run(validator, { payload: '{' }), null);
   assert.equal(run(validator, { topic: 'iot/test-02b/telemetry', payload: { light: 'ON', ac: 'OFF' } }), null);
   assert.equal(run(validator, { payload: { light: 'ON', ac: 'OFF' } }), null);
-  assert.deepEqual(run(validator, { payload: '{"type":"snapshot","light":"ON","ac":"OFF"}' }).payload,
-    { type: 'snapshot', light: 'ON', ac: 'OFF' });
+  assert.deepEqual(run(validator, { payload: '{"type":"snapshot","light":"ON","ac":"OFF","sessionId":"session-1","revision":0}' }).payload,
+    { type: 'snapshot', light: 'ON', ac: 'OFF', sessionId: 'session-1', revision: 0 });
 });
