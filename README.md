@@ -51,7 +51,7 @@ Cần Windows, [Node.js LTS](https://nodejs.org/), [VS Code](https://code.visual
 
 ## Cài đặt và khởi chạy nhanh
 
-Repository [GitHub](https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04) hiện là private: cần đăng nhập tài khoản đã được cấp quyền. Chọn nhánh chính thức `main`, **Code → Download ZIP**, rồi giải nén; hoặc dùng `git clone -b main https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04.git` với Git đã xác thực. Mở thư mục có `Setup.bat` trong VS Code. Xem [cài đặt từ đầu và kích hoạt Wokwi](docs/getting-started.md), [hướng dẫn sử dụng](docs/user-guide.md) và [xử lý sự cố](docs/troubleshooting.md).
+Tại [repository GitHub](https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04), chọn nhánh chính thức `main`, **Code → Download ZIP**, rồi giải nén; hoặc dùng `git clone -b main https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04.git`. Mở thư mục có `Setup.bat` trong VS Code. Xem [cài đặt từ đầu và kích hoạt Wokwi](docs/getting-started.md), [hướng dẫn sử dụng](docs/user-guide.md) và [xử lý sự cố](docs/troubleshooting.md).
 
 Trên Windows, nhấn đúp `Setup.bat` để cài đặt và tạo hai tài khoản riêng, rồi `Start.bat` để khởi chạy. Dùng `Stop.bat` để dừng runtime do công cụ quản lý. Các bước chi tiết và xử lý lỗi nằm trong [hướng dẫn cài đặt](docs/getting-started.md).
 

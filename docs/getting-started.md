@@ -14,7 +14,7 @@ Quy trình theo [tài liệu Wokwi](https://docs.wokwi.com/vscode/getting-starte
 
 ### Tải mã nguồn
 
-Repository [GitHub](https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04) hiện là private: cần đăng nhập và được chủ repository cấp quyền. Chọn nhánh chính thức `main`, **Code → Download ZIP**, rồi giải nén. Hoặc, nếu đã cài Git và xác thực tài khoản được cấp quyền, mở terminal tại thư mục muốn chứa dự án và chạy `git clone -b main https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04.git`. Mở **File → Open Folder** trong VS Code và chọn thư mục vừa giải nén/clone, nơi có `Setup.bat`, `firmware` và `node-red`.
+Tại [repository GitHub](https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04), chọn nhánh chính thức `main`, **Code → Download ZIP**, rồi giải nén. Hoặc, nếu đã cài Git, mở terminal tại thư mục muốn chứa dự án và chạy `git clone -b main https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04.git`. Mở **File → Open Folder** trong VS Code và chọn thư mục vừa giải nén/clone, nơi có `Setup.bat`, `firmware` và `node-red`.
 
 ## Cài đặt lần đầu trên Windows
 
