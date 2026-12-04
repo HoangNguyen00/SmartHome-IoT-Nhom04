@@ -28,4 +28,4 @@ Truy vấn cảm biến và thiết bị phân biệt dữ liệu hiện tại, 
 5. Thử hủy bằng Escape, buông trước khi microphone sẵn sàng và rời tab; xác minh microphone dừng. Thử khi thiết bị chưa sẵn sàng, mất kết nối và phục hồi; không tự phát lại lệnh.
 6. Nếu có giọng tiếng Việt, bật đọc phản hồi và kiểm tra không đọc chồng hoặc tự nghe lại. Nếu không có giọng phù hợp, ghi nhận giới hạn và tiếp tục bằng văn bản.
 
-Người dùng đã báo kiểm thử microphone độc lập thành công trên Microsoft Edge với tiếng Việt và AUTO/MANUAL, sau đó trực tiếp kiểm tra và chấp nhận phiên bản trợ lý cuối cùng. Việc chấp nhận này không xác nhận từng trường hợp E2E ở trên đã được kiểm chứng đầy đủ. Tại giai đoạn 06, thực hiện và ghi nhận riêng các trường hợp còn thiếu: nhận diện từng câu thực tế; hai chế độ microphone, hủy và chống gửi lặp; Wokwi relay/AUTO/MANUAL/command/ACK và timeout; ngắt/phục hồi không replay; giọng đọc và các tổ hợp trình duyệt/kích thước chưa được xác minh.
+Người dùng đã xác nhận nghiệm thu hai chế độ microphone trong kịch bản Wokwi và website. Log không chứng minh độc lập nguồn giọng nói hoặc từng trường hợp hủy, timeout, giọng đọc và các trình duyệt chưa thử.

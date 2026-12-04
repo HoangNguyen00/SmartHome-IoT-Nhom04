@@ -2,7 +2,7 @@
 
 Website chính: `http://localhost:1880/smart-home/`. Chạy `Setup.bat` lần đầu và `Start.bat` để mở website, đăng nhập bằng tài khoản Smart Home. Cùng runtime phục vụ HTML/CSS/JS qua `httpStatic` và các API; không frontend server, import, Deploy hoặc build frontend mỗi lần chạy. Runtime giới hạn `127.0.0.1`; không đưa API điều khiển này ra Internet hoặc qua proxy công khai.
 
-## Nguồn và cấu trúc 03B
+## Cấu trúc website
 
 - `index.html`/`styles.css`: shell, điều hướng hash bốn trang và design tokens sáng/tối. Tái sử dụng các nguyên tắc kiểm soát trạng thái, nhãn chất lượng, lưu theme, API và điều khiển từ bản thử trước; thiết kế lại bố cục và mô hình phòng, không duy trì giao diện thứ hai.
 - `pages.js`: Tổng quan, Điều khiển, Thống kê & lịch sử, Hệ thống. `components.js`: icon nét SVG, device card, bộ chọn chế độ, cảnh báo, biểu đồ và bảng dùng chung.
@@ -15,7 +15,7 @@ Website chính: `http://localhost:1880/smart-home/`. Chạy `Setup.bat` lần đ
 
 Điều hướng chính gồm `#overview`, `#control`, `#analytics`, `#system`; không có liên kết tới Dashboard cũ hoặc mục Sắp triển khai. Tổng quan có cảm biến, phòng tương tác, điều khiển nhanh, cảnh báo và hoạt động gần đây; Điều khiển có công tắc, desired/pending/reported, lệnh gần nhất và quy tắc chỉ đọc. Thống kê có chỉ số backend thực sự hỗ trợ, ba biểu đồ cảm biến tách đơn vị, kết quả lệnh, các mốc reported của thiết bị và lịch sử lọc nhóm/thời gian/giới hạn. Hệ thống tách website–backend, broker và ESP32, cùng chất lượng, cảnh báo và sự kiện.
 
-## Tinh chỉnh trải nghiệm 03B
+## Chi tiết giao diện
 
 - Sửa nguyên nhân mất nhãn: trong HTML DOM ban đầu, custom element như `<app-icon />` không tự đóng theo cú pháp HTML. HTML parser có thể đưa phần chữ theo sau vào slot của icon, rồi mất khi component không render slot. `index.html` dùng thẻ đóng tường minh; test qua parse5 rồi Vue render để không chỉ kiểm tra chuỗi template. Component template JavaScript được Vue biên dịch trực tiếp, không đi qua bước DOM ban đầu này.
 - Một stylesheet dùng chung với token màu đầy đủ cho sáng/tối; sidebar desktop/tablet luôn có tên, màn hình nhỏ chuyển sang drawer, không có rail ẩn chữ ngầm. Cặp màu token chính được kiểm tra tương phản 4,5:1; điều đó không thay thế đo style/layout thực tế trong trình duyệt.
@@ -31,7 +31,7 @@ Website chính: `http://localhost:1880/smart-home/`. Chạy `Setup.bat` lần đ
 
 Đã đối chiếu extension Wokwi VS Code 4.1.0 trên máy: các command công khai gồm start/pause/resume/restart/stop, không có command đặt trực tiếp nhiệt độ/độ ẩm/LDR/PIR từ HTTP website. Tài liệu [Automation Scenarios](https://docs.wokwi.com/wokwi-ci/automation-scenarios) có `set-control` qua Wokwi CLI; đây không phải API đã xác minh điều khiển instance VS Code hiện đang mở. Chưa có cầu nối được kiểm thử giữa website và cảm biến của instance đó.
 
-Chức năng điều chỉnh môi trường từ website và 03C không thuộc phiên bản nộp đồ án. Tiếp tục thay cảm biến trực tiếp trong Wokwi. [Thiết kế đầu vào thử nghiệm ESP32](environment-test-input-design.md) được giữ để rà soát tài liệu, không triển khai firmware/MQTT hay cài thêm công cụ cho chức năng này. Người dùng đã chấp nhận trợ lý giọng nói giai đoạn 04; xem [hướng dẫn trợ lý](assistant.md) và các trường hợp E2E còn cần kiểm tra ở giai đoạn 06.
+Website không điều chỉnh môi trường; thay giá trị cảm biến trực tiếp trong Wokwi. Xem [hướng dẫn trợ lý](assistant.md).
 
 Biểu đồ chỉ dùng lịch sử RAM trả về; không điền dữ liệu giả. Dòng thời gian không nội suy trạng thái giữa các mốc hoặc nối qua mất xác minh. Thống kê timeout và ACK muộn có thể cùng đếm một command, nên biểu đồ kết quả không giả làm phân chia toàn bộ các lệnh độc lập. Không báo điện năng hoặc tiết kiệm điện.
 
@@ -54,13 +54,13 @@ UI không đổi reported/mode ngay khi bấm. Nó tiếp tục đọc snapshot 
 
 Từ workspace: `node --test tests/unit/*.test.js`; tại `node-red/`: `npm run test:integration`. Test giữ các kiểm tra unknown/last_known/reported/pending/kết quả lệnh/sáng tối, kiểm tra polling không chồng request, phục hồi không replay, API validation và render Vue của cả bốn trang. Các test dữ liệu kiểm tra lọc thời gian, phản hồi bộ lọc cũ, đọc tuần tự, biểu đồ không đổi đơn vị/không bịa giá trị, phép chiếu phòng và keyboard binding. Test tích hợp dùng Node-RED, HTTP thật, Aedes loopback và client ESP32 giả lập; không gửi thử nghiệm tới broker công khai.
 
-Người dùng đã trực tiếp kiểm tra và chấp nhận giao diện 03B sau các sửa lỗi cuối. HTTP 200, render phía server và integration dùng client giả lập không chứng minh Wokwi E2E. Tại giai đoạn 06, kiểm tra thực tế telemetry, AUTO/MANUAL, điều khiển hai relay và ACK, pending/timeout, gián đoạn telemetry/MQTT và phục hồi phiên không replay, cùng cảnh báo/lịch sử/thống kê. Xác minh riêng các trường hợp trình duyệt, console, focus, theme và kích thước chưa có bằng chứng; không suy rộng việc chấp nhận giao diện thành PASS cho mọi kịch bản.
+Người dùng đã trực tiếp nghiệm thu 27 thao tác Wokwi và website. HTTP 200, render phía server và integration dùng client giả lập không tự chứng minh từng trường hợp Wokwi E2E; các trường hợp trình duyệt và thiết bị chưa thử vẫn cần kiểm tra riêng.
 
 ## Khởi chạy và kiểm tra thực tế
 
 1. Chạy `Start.bat` sau khi thiết lập bằng `Setup.bat`; không khởi động instance thứ hai nếu cổng 1880 đang được sử dụng.
 2. Mở `http://localhost:1880/smart-home/`. Website vẫn có đủ bốn trang khi không có thiết bị. “Website đã kết nối” không đồng nghĩa ESP32 đã xác minh.
-3. Trong VS Code workspace gốc `DoAn_IoT`, chọn **Wokwi: Select Config File** → `firmware/esp32/wokwi.toml`, rồi **Wokwi: Start Simulator**. Chỉ build lại nếu artifact thiếu hoặc đổi firmware/cấu hình; checkpoint giao diện không thay firmware.
+3. Trong VS Code tại thư mục gốc, chọn **Wokwi: Select Config File** → `firmware/esp32/wokwi.toml`, rồi **Wokwi: Start Simulator**. Build lại nếu artifact thiếu hoặc đổi firmware/cấu hình.
 4. Giữ Node-RED và Wokwi chạy. Khi snapshot đã xác minh, website tự mở khóa điều khiển. Kiểm tra thay đổi cảm biến, bật/tắt bằng card và mô hình, mode, ACK/pending và chuyển trang; không F5 để đồng bộ.
 5. Dừng Wokwi để kiểm tra watchdog rồi chạy lại, quan sát dữ liệu cuối đã biết và phục hồi. Không suy ra Wokwi đã dừng chỉ vì telemetry mất; trạng thái tiến trình simulator cần kiểm tra riêng.
 

@@ -10,6 +10,8 @@
 **/.runtime/
 config/mqtt.json
 config/security.json
+.wokwi/
+*.wokwi-license
 node-red/*_cred.json
 node-red/.flows*.backup
 artifacts/
