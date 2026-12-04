@@ -119,6 +119,24 @@ for (const loggingFailure of [false, true]) test(
     assert.equal((await authFetch(baseUrl+'/flows')).status,401);
   }
   for(const route of ['/dashboard/control','/dashboard/socket.io/?EIO=4&transport=polling'])assert.equal((await authFetch(baseUrl+route)).status,404,route+' đã loại bỏ');
+  if (!loggingFailure) {
+    for (const auth of [false, true]) {
+      const result = await new Promise((resolve, reject) => {
+        const socket = net.createConnection({host:'127.0.0.1',port:uiPort});
+        let response = '';
+        socket.setTimeout(1500, () => { socket.destroy(); resolve(response || 'closed-or-timeout'); });
+        socket.on('connect', () => socket.write(
+          'GET /dashboard/socket.io/?EIO=4&transport=websocket HTTP/1.1\r\n' +
+          `Host: localhost:${uiPort}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n` +
+          'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
+          (auth ? `Authorization: ${authorization}\r\n` : '') + '\r\n'));
+        socket.on('data', chunk => { response += chunk; if(response.includes('\r\n\r\n')){socket.destroy();resolve(response);} });
+        socket.on('end', () => resolve(response || 'closed-or-timeout'));
+        socket.on('error', reject);
+      });
+      assert.doesNotMatch(result, /^HTTP\/1\.1 101\b/, 'Không được nâng cấp WebSocket Dashboard cũ');
+    }
+  }
   const dashboard = await authFetch(`http://127.0.0.1:${uiPort}/smart-home/`);
   assert.equal(dashboard.status, 200);
   const dataUrl = `http://127.0.0.1:${uiPort}/smart-home/data`;

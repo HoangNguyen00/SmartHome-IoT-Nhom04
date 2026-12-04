@@ -10,7 +10,7 @@ Runtime Node-RED cung cấp:
 - `GET /smart-home/data/statistics`: thống kê từ lúc runtime khởi động.
 - `GET /smart-home/data/history?group=command&from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&limit=100`: lịch sử gần đây. `group` là `sensor`, `device`, `command` hoặc `system`; có thể bỏ để lấy tất cả. Khoảng thời gian bao gồm hai đầu, timestamp ISO 8601; `limit` mặc định 100, giới hạn 1–500. Khoảng thời gian sai trả HTTP 400.
 
-Node `Cập nhật snapshot` cũng phát bản cập nhật qua link-out để flow Dashboard tương lai kết nối. Các endpoint đọc không có xác thực riêng: chỉ sử dụng trong mạng tin cậy hoặc cấu hình bảo vệ ở tầng triển khai; không phơi Node-RED ra Internet công khai.
+Node `Cập nhật snapshot` cũng phát bản cập nhật qua link-out để các node cần dữ liệu kết nối. Runtime bảo vệ endpoint đọc và điều khiển bằng tài khoản Smart Home qua `httpNodeAuth`; website và tài nguyên tĩnh dùng cùng thông tin đăng nhập. Chỉ sử dụng trên localhost, không phơi Node-RED ra LAN hoặc Internet.
 
 ## Snapshot
 
