@@ -6,7 +6,7 @@ Website `dashboard/` được cùng runtime Node-RED phục vụ bằng `httpSta
 
 `index.html`/`styles.css` là shell và hệ thiết kế chung. `pages.js` chứa bốn trang, `components.js` chứa device card, chế độ, biểu đồ, cảnh báo và bảng; `room.js` dùng một phép chiếu axonometric chung. `state.js` giữ phép chiếu dữ liệu UI duy nhất, `api.js` là lớp HTTP. Không có polling riêng cho component: cùng một vòng đọc snapshot và, khi đến hạn khoảng 10 giây, lần lượt đọc thống kê/các nhóm lịch sử. Mỗi phản hồi lịch sử được đối chiếu phiên bộ lọc; đổi trang không tạo thêm timer. Không biến lớp frontend thành command manager.
 
-FlowFuse Dashboard cũ vẫn giữ tại `/dashboard/control` để đối chiếu. Giao diện website 03B đã được người dùng chấp nhận; widget, cấu hình và dependency cũ chưa được loại bỏ. Việc đánh giá và loại bỏ phần không còn dùng cần nhiệm vụ riêng cùng hồi quy, không xóa các node nghiệp vụ.
+Website riêng là giao diện duy nhất; Dashboard FlowFuse cũ đã được loại bỏ khỏi flow và dependency. Node-RED bảo vệ Editor bằng adminAuth, website và HTTP API bằng thông tin đăng nhập người dùng riêng. Runtime chỉ lắng nghe localhost; MQTT công khai không có bảo mật truyền tải.
 
 ESP32 publish telemetry và status. Node-RED nhận hai luồng này, quyết định AUTO/MANUAL, gửi command; ESP32 thực thi và phản hồi status. Dashboard ưu tiên trạng thái ESP32 báo về. Node-RED theo dõi desired, pending và reported, timeout 10 giây và watchdog telemetry. Không coi việc publish là xác nhận relay.
 

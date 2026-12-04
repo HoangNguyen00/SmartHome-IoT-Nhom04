@@ -21,7 +21,7 @@ Truy vấn cảm biến và thiết bị phân biệt dữ liệu hiện tại, 
 
 ## Kiểm tra thực tế
 
-1. Trong `node-red/`, chạy `npm start` nếu runtime chính thức chưa chạy; tránh khởi chạy instance thứ hai trên cổng 1880. Mở `http://localhost:1880/smart-home/` trong Edge.
+1. Chạy `Start.bat` sau khi đã thiết lập bằng `Setup.bat`; tránh khởi chạy instance thứ hai trên cổng 1880. Mở `http://localhost:1880/smart-home/` trong Edge và đăng nhập bằng tài khoản Smart Home.
 2. Từ workspace gốc VS Code, chọn **Wokwi: Select Config File** → `firmware/esp32/wokwi.toml`, rồi **Wokwi: Start Simulator**. Chờ website báo thiết bị sẵn sàng. Điều chỉnh cảm biến trực tiếp trên Wokwi.
 3. Kiểm tra nút robot, nhập chữ và các câu gợi ý; hỏi cảm biến và trạng thái của cả hai thiết bị. Kiểm tra bốn trang và sáng/tối.
 4. Cho phép microphone, thử lần lượt các câu bật/tắt đèn, bật/tắt máy lạnh, AUTO/MANUAL; kiểm tra cả biểu tượng microphone trong chat và giữ/thả nút robot. Đối chiếu relay Wokwi, trạng thái, pending, lịch sử và ACK thực tế; không coi thông báo tiếp nhận là ACK.

@@ -80,11 +80,15 @@ for (const loggingFailure of [false, true]) test(
   fs.writeFileSync(flowFile, JSON.stringify(flow));
   const configFile = path.join(temp, 'mqtt.json');
   fs.writeFileSync(configFile, JSON.stringify({ host: '127.0.0.1', port: mqttPort, namespace: ns }));
+  const bcrypt=localRequire('bcryptjs');const securityFile=path.join(temp,'security.json');const testPassword='isolated-test-password';
+  fs.writeFileSync(securityFile,JSON.stringify({admin:{user:'test-admin',hash:bcrypt.hashSync('different-admin-password',10)},user:{user:'test-user',hash:bcrypt.hashSync(testPassword,10)}}));
+  const authorization='Basic '+Buffer.from('test-user:'+testPassword).toString('base64');
+  const authFetch=(url,options={})=>fetch(url,{...options,headers:{...options.headers,Authorization:authorization}});
   const logDir = path.join(temp, 'logs');
   if (loggingFailure) fs.writeFileSync(logDir, 'Đường dẫn là file, không phải thư mục');
   child = spawn(process.execPath, [localRequire.resolve('node-red/red.js'), '--userDir', temp,
     '--settings', path.join(root, 'node-red/settings.js'), flowFile], {
-    env: { ...process.env, PORT: String(uiPort), SMART_HOME_LOG_DIR: logDir, SMART_HOME_MQTT_CONFIG: configFile },
+    env: { ...process.env, PORT: String(uiPort), SMART_HOME_LOG_DIR: logDir, SMART_HOME_MQTT_CONFIG: configFile, SMART_HOME_SECURITY_CONFIG:securityFile },
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
   });
   let output = '';
@@ -95,11 +99,31 @@ for (const loggingFailure of [false, true]) test(
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.match(output, /Started flows/);
-  const dashboard = await fetch(`http://127.0.0.1:${uiPort}/smart-home/`);
+  const baseUrl=`http://127.0.0.1:${uiPort}`;
+  for(const route of ['/smart-home/','/smart-home/app.js','/smart-home/vendor/vue.esm-browser.prod.js','/smart-home/data/snapshot','/smart-home/data/statistics','/smart-home/data/history','/smart-home/control/device']){
+    assert.equal((await fetch(baseUrl+route,{method:route.endsWith('/device')?'POST':'GET'})).status,401,route);
+    assert.equal((await fetch(baseUrl+route,{method:route.endsWith('/device')?'POST':'GET',headers:{Authorization:'Basic '+Buffer.from('test-user:wrong-password').toString('base64')}})).status,401,route);
+  }
+  assert.equal((await fetch(baseUrl+'/flows')).status,401,'Admin API yêu cầu xác thực quản trị');
+  if (!loggingFailure) {
+    const login = (username,password) => fetch(baseUrl+'/auth/token', {
+      method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams({client_id:'node-red-admin',grant_type:'password',scope:'*',username,password})
+    });
+    assert.equal((await login('test-admin','wrong')).status,403);
+    assert.equal((await login('test-user',testPassword)).status,403);
+    const acceptedAdmin=await login('test-admin','different-admin-password');
+    assert.equal(acceptedAdmin.status,200);
+    const token=(await acceptedAdmin.json()).access_token;
+    assert.equal((await fetch(baseUrl+'/flows',{headers:{Authorization:'Bearer '+token}})).status,200);
+    assert.equal((await authFetch(baseUrl+'/flows')).status,401);
+  }
+  for(const route of ['/dashboard/control','/dashboard/socket.io/?EIO=4&transport=polling'])assert.equal((await authFetch(baseUrl+route)).status,404,route+' đã loại bỏ');
+  const dashboard = await authFetch(`http://127.0.0.1:${uiPort}/smart-home/`);
   assert.equal(dashboard.status, 200);
   const dataUrl = `http://127.0.0.1:${uiPort}/smart-home/data`;
   const readData = async (path) => {
-    const response = await fetch(dataUrl + path);
+    const response = await authFetch(dataUrl + path);
     assert.equal(response.status, 200);
     return response.json();
   };
@@ -108,15 +132,15 @@ for (const loggingFailure of [false, true]) test(
   assert.equal(initial.devices.light.reported, null);
   assert.match(await dashboard.text(),/id="app"/);
   for(const file of ['app.js','state.js','api.js','pages.js','room.js','components.js','register.js','styles.css','vendor/vue.esm-browser.prod.js'])
-    assert.equal((await fetch(`http://127.0.0.1:${uiPort}/smart-home/${file}`)).status,200);
+    assert.equal((await authFetch(`http://127.0.0.1:${uiPort}/smart-home/${file}`)).status,200);
   const control = async (kind,body,expected,headers={}) => {
-    const response=await fetch(`http://127.0.0.1:${uiPort}/smart-home/control/${kind}`,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+    const response=await authFetch(`http://127.0.0.1:${uiPort}/smart-home/control/${kind}`,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
     assert.equal(response.status,expected);return response.json();
   };
   await control('device',{device:'fan',command:'ON'},400);
   await control('device',{device:'light',command:'ON'},403,{Origin:'http://evil.test'});
   await control('device',{device:'light',command:'ON'},415,{'Content-Type':'text/plain'});
-  const malformed=await fetch(`http://127.0.0.1:${uiPort}/smart-home/control/device`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{broken'});
+  const malformed=await authFetch(`http://127.0.0.1:${uiPort}/smart-home/control/device`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{broken'});
   assert.equal(malformed.status,400);
   client = mqtt.connect(`mqtt://127.0.0.1:${mqttPort}`);
   await once(client, 'connect');

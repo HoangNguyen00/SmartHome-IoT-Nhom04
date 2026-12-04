@@ -37,6 +37,7 @@ test('hai runtime dùng cấu hình chính thức không nhận chéo command', 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   const namespaces = [`isolated/a-${process.pid}`, `isolated/b-${process.pid}`];
+  const securityFile=path.join(temp,'security.json'),bcrypt=req('bcryptjs');fs.writeFileSync(securityFile,JSON.stringify({admin:{user:'test-admin',hash:bcrypt.hashSync('different-admin-password',10)},user:{user:'test-user',hash:bcrypt.hashSync('isolated-test-password',10)}}));
   for (let index = 0; index < 2; index++) {
     const dir = path.join(temp, String(index)); fs.mkdirSync(dir);
     const config = path.join(dir, 'mqtt.json');
@@ -44,7 +45,7 @@ test('hai runtime dùng cấu hình chính thức không nhận chéo command', 
     const flow = path.join(dir, 'flows.json'); fs.copyFileSync(path.join(root, 'node-red/flows.json'), flow);
     const child = spawn(process.execPath, [req.resolve('node-red/red.js'), '--userDir', dir,
       '--settings', path.join(root, 'node-red/settings.js'), flow], {
-      env: { ...process.env, PORT: '0', SMART_HOME_MQTT_CONFIG: config, SMART_HOME_LOG_DIR: path.join(dir, 'logs') },
+      env: { ...process.env, PORT: '0', SMART_HOME_MQTT_CONFIG: config, SMART_HOME_LOG_DIR: path.join(dir, 'logs'), SMART_HOME_SECURITY_CONFIG:securityFile },
       stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
     });
     children.push(child);

@@ -39,11 +39,12 @@ test('runtime Node-RED phục hồi AUTO tối đa một lần sau timeout', { t
   const namespace = `recovery/${process.pid}/${Date.now()}`;
   const config = path.join(dir, 'mqtt.json');
   fs.writeFileSync(config, JSON.stringify({ host: '127.0.0.1', port: server.address().port, namespace }));
+  const securityFile=path.join(dir,'security.json'),bcrypt=req('bcryptjs');fs.writeFileSync(securityFile,JSON.stringify({admin:{user:'test-admin',hash:bcrypt.hashSync('different-admin-password',10)},user:{user:'test-user',hash:bcrypt.hashSync('isolated-test-password',10)}}));
   const flow = path.join(dir, 'flows.json');
   fs.copyFileSync(path.join(root, 'node-red/flows.json'), flow);
   child = spawn(process.execPath, [req.resolve('node-red/red.js'), '--userDir', dir,
     '--settings', path.join(root, 'node-red/settings.js'), flow], {
-    env: { ...process.env, PORT: '0', SMART_HOME_MQTT_CONFIG: config, SMART_HOME_LOG_DIR: path.join(dir, 'logs') },
+    env: { ...process.env, PORT: '0', SMART_HOME_MQTT_CONFIG: config, SMART_HOME_LOG_DIR: path.join(dir, 'logs'), SMART_HOME_SECURITY_CONFIG:securityFile },
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
   });
   let output = '';

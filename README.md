@@ -22,7 +22,7 @@ Cảm biến → ESP32 → MQTT → Node-RED → Dashboard
              └────── relay ───────────┘
 ```
 
-Project dùng PlatformIO/Arduino, Wokwi, Node.js, Node-RED và website HTML/CSS/SVG/Vue cục bộ. FlowFuse Dashboard cũ chỉ tạm giữ đối chiếu. Broker mẫu là `broker.hivemq.com:1883`; ba topic được tạo từ namespace riêng trong cấu hình MQTT.
+Project dùng PlatformIO/Arduino, Wokwi, Node.js, Node-RED và website HTML/CSS/SVG/Vue cục bộ. Dashboard FlowFuse cũ đã được loại bỏ. Broker mẫu là `broker.hivemq.com:1883`; ba topic được tạo từ namespace riêng trong cấu hình MQTT.
 
 Lệnh AUTO và MANUAL có `commandId` và `sessionId`; ESP32 trả ACK không retain sau khi thực hiện relay. Node-RED xác minh phiên bằng sync và requestId, kiểm tra revision, chỉ xác nhận ACK khớp lệnh và phục hồi AUTO có giới hạn. Xem [giao thức MQTT](docs/mqtt-protocol.md) để cập nhật đồng thời firmware và flow.
 
@@ -43,21 +43,15 @@ tests/integration/ Kiểm thử MQTT với broker cô lập
 
 Cần Node.js và npm, PlatformIO Core hoặc extension PlatformIO IDE, VS Code và Wokwi Simulator. Các phiên bản đã kiểm tra và hướng dẫn đầy đủ nằm trong [hướng dẫn cài đặt](docs/getting-started.md).
 
-```powershell
-node scripts/mqtt-config.js init
-pio run -d firmware/esp32
-node scripts/mqtt-config.js check
-node --test tests/unit/*.test.js
-cd node-red
-npm ci
-npm start
-```
+Trên Windows, nhấn đúp `Setup.bat` để cài đặt và tạo hai tài khoản riêng, rồi `Start.bat` để khởi chạy. Dùng `Stop.bat` để dừng runtime do công cụ quản lý. Các bước chi tiết và xử lý lỗi nằm trong [hướng dẫn cài đặt](docs/getting-started.md).
+
+Người dùng đã trực tiếp nghiệm thu Setup, Start, Stop, đăng nhập website và kết nối Wokwi. Việc khởi chạy và dừng Wokwi vẫn thực hiện thủ công trong VS Code.
 
 Lệnh `init` chỉ tạo cấu hình một lần và không ghi đè file đã có. Node-RED đọc cùng cấu hình khi khởi chạy; firmware đọc khi build. Sau khi đổi cấu hình, phải build lại firmware và khởi động lại Node-RED. Xem [cấu hình MQTT](docs/configuration.md).
 
-Mở Node-RED tại `http://localhost:1880`, website tại `http://localhost:1880/smart-home/`. Runtime chỉ lắng nghe `127.0.0.1`, dùng `node-red/.runtime/`, không dùng flow của `~/.node-red`. Không mở API điều khiển chưa xác thực ra Internet. Broker công khai không cung cấp bảo mật chỉ nhờ namespace riêng.
+Mở Node-RED tại `http://localhost:1880`, website tại `http://localhost:1880/smart-home/`. Đăng nhập website bằng tài khoản Smart Home; Editor dùng tài khoản quản trị riêng. Runtime chỉ lắng nghe `127.0.0.1`, dùng `node-red/.runtime/`, không dùng flow của `~/.node-red`. HTTP Basic chỉ phù hợp localhost, không hỗ trợ LAN hay Internet. Broker công khai không được mã hóa hoặc xác thực; namespace riêng không phải bảo mật.
 
-Website có bốn trang: Tổng quan với phòng axonometric tương tác; Điều khiển hai thiết bị và chế độ; Thống kê & lịch sử với biểu đồ/bộ lọc; Hệ thống với kết nối/cảnh báo. Tất cả dùng chung SystemState và HTTP API tới bộ điều phối hiện có. `npm start` phục vụ website trực tiếp, không cần import, Deploy hay build frontend. Dashboard cũ tại `/dashboard/control` đang giữ để đối chiếu; website không liên kết tới nó. Xem [Dashboard](docs/dashboard.md).
+Website có bốn trang: Tổng quan với phòng axonometric tương tác; Điều khiển hai thiết bị và chế độ; Thống kê & lịch sử với biểu đồ/bộ lọc; Hệ thống với kết nối/cảnh báo. Tất cả dùng chung SystemState và HTTP API tới bộ điều phối hiện có. Node-RED phục vụ website trực tiếp, không cần import, Deploy hay build frontend. Xem [Dashboard](docs/dashboard.md).
 
 Trợ lý nổi hỗ trợ nhập hoặc nói câu lệnh tiếng Việt, truy vấn trạng thái và chuyển AUTO/MANUAL; xem [hướng dẫn trợ lý](docs/assistant.md). Microphone trên Edge và phiên bản trợ lý cuối cùng đã được người dùng trực tiếp kiểm tra, chấp nhận.
 
@@ -71,7 +65,8 @@ Công tắc phân biệt đang xử lý và chưa rõ trạng thái, không hi�
 - 03B: người dùng đã trực tiếp kiểm tra và chấp nhận giao diện website sau các sửa lỗi cuối. Việc chấp nhận giao diện không xác nhận toàn bộ trường hợp E2E.
 - Giai đoạn 06 cần kiểm thử thực tế website–Node-RED–MQTT–ESP32 Wokwi: telemetry/cảm biến và hiển thị; AUTO/MANUAL, hai relay và ACK đúng lệnh; pending/timeout, dữ liệu cũ; mất telemetry hoặc MQTT, đồng bộ phiên và phục hồi không phát lại lệnh; lịch sử, thống kê và cảnh báo. Kiểm tra thêm tương tác responsive, bàn phím, light/dark và console trên trình duyệt thực nếu chưa có kết quả cho từng trường hợp. Không dùng MQTT client giả lập để kết luận Wokwi E2E thành công.
 - Giai đoạn 04 – trợ lý và điều khiển giọng nói đã được người dùng chấp nhận. Giai đoạn 06 cần đối chiếu các trường hợp trợ lý E2E chưa có bằng chứng đầy đủ: nhận diện từng câu lệnh thực tế bằng microphone; giữ–thả và nhập giọng nói vào chat, hủy và không gửi lặp; điều khiển cả hai relay, AUTO/MANUAL, command/ACK, timeout; ngắt và phục hồi kết nối không replay; giọng đọc tiếng Việt và tương tác trên các trình duyệt, kích thước chưa được xác minh. Nghiệm thu trợ lý không đồng nghĩa tất cả trường hợp này đã PASS.
-- 03C điều chỉnh cảm biến từ website không thuộc phạm vi phiên bản hiện tại. Dashboard FlowFuse cũ và dependency vẫn còn; việc loại bỏ cần được đánh giá, thực hiện và kiểm thử riêng sau khi thay thế đầy đủ.
+- Giai đoạn 06 cần kiểm tra cài đặt trên máy Windows mới, mất mạng hoặc thiếu công cụ và WebSocket upgrade của đường dẫn Dashboard cũ. `npm audit` ngày 04/12/2026 báo 37 cảnh báo dependency: 24 moderate và 13 high; cần đánh giá, xử lý và hồi quy phù hợp.
+- 03C điều chỉnh cảm biến từ website không thuộc phạm vi phiên bản hiện tại. Chưa hỗ trợ truy cập LAN.
 - Broker công khai không phù hợp để gửi dữ liệu nhạy cảm. Project là đồ án môn học, chưa phải hệ thống thương mại.
 
 Nhóm thực hiện: Nhóm 04.

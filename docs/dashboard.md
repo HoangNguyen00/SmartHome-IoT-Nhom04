@@ -1,6 +1,6 @@
 # Website Smart Home
 
-Website chính: `http://localhost:1880/smart-home/`. Chạy `npm ci` lần đầu, sau đó `npm start` tại `node-red/`. Cùng runtime phục vụ HTML/CSS/JS qua `httpStatic` và các API; không frontend server, import, Deploy hoặc build frontend mỗi lần chạy. Runtime giới hạn `127.0.0.1`; không đưa API điều khiển này ra Internet hoặc qua proxy công khai.
+Website chính: `http://localhost:1880/smart-home/`. Chạy `Setup.bat` lần đầu và `Start.bat` để mở website, đăng nhập bằng tài khoản Smart Home. Cùng runtime phục vụ HTML/CSS/JS qua `httpStatic` và các API; không frontend server, import, Deploy hoặc build frontend mỗi lần chạy. Runtime giới hạn `127.0.0.1`; không đưa API điều khiển này ra Internet hoặc qua proxy công khai.
 
 ## Nguồn và cấu trúc 03B
 
@@ -11,7 +11,7 @@ Website chính: `http://localhost:1880/smart-home/`. Chạy `npm ci` lần đầ
 - `app.js` khởi tạo Vue trực tiếp trên DOM của website riêng. Vue 3.5.47 đã có trong dependency trước đó, nay khai báo trực tiếp và khóa phiên bản; bản trình duyệt được phục vụ cục bộ, không CDN.
 - Một vòng polling snapshot: đợi phản hồi xong rồi đặt hẹn 2 giây tiếp theo, timeout 8 giây; không nhiều request đọc đồng thời. Khoảng 10 giây, cùng vòng này chỉ đọc dữ liệu cần cho trang/tab hiện tại: Tổng quan lấy các sự kiện gần đây; Điều khiển chỉ dùng snapshot; Hệ thống lấy 5 sự kiện; tab Thống kê lấy statistics/sensor/system; tab Hoạt động lấy statistics/device/system; tab Lịch sử chỉ truy xuất theo bộ lọc. Bộ lọc mới được đánh phiên để bỏ phản hồi cũ. Tự phục hồi sau lỗi; rời website thì hủy timer/listener và bỏ phản hồi cũ. Đổi trang không tạo timer riêng. Không tự phát lại POST.
 - Loại bỏ ui-template Tổng quan, group/page/link/adapter riêng của nó, script dashboard-sync và prestart đồng bộ. Không duy trì Tổng quan FlowFuse thứ hai.
-- Dashboard điều khiển cũ giữ tại `/dashboard/control`, cùng ID và wiring nghiệp vụ. Giao diện mới đã được người dùng chấp nhận; widget/cấu hình/dependency FlowFuse cũ chưa được loại bỏ. Cần đánh giá phần không còn dùng và chạy hồi quy trong nhiệm vụ riêng, không xóa CommandTracker, SystemState hoặc node nghiệp vụ.
+- Dashboard điều khiển FlowFuse cũ đã loại bỏ, cùng widget và dependency; website riêng thay thế và vẫn sử dụng CommandTracker, SystemState cùng các node nghiệp vụ.
 
 Điều hướng chính gồm `#overview`, `#control`, `#analytics`, `#system`; không có liên kết tới Dashboard cũ hoặc mục Sắp triển khai. Tổng quan có cảm biến, phòng tương tác, điều khiển nhanh, cảnh báo và hoạt động gần đây; Điều khiển có công tắc, desired/pending/reported, lệnh gần nhất và quy tắc chỉ đọc. Thống kê có chỉ số backend thực sự hỗ trợ, ba biểu đồ cảm biến tách đơn vị, kết quả lệnh, các mốc reported của thiết bị và lịch sử lọc nhóm/thời gian/giới hạn. Hệ thống tách website–backend, broker và ESP32, cùng chất lượng, cảnh báo và sự kiện.
 
@@ -58,10 +58,10 @@ Người dùng đã trực tiếp kiểm tra và chấp nhận giao diện 03B s
 
 ## Khởi chạy và kiểm tra thực tế
 
-1. Tại `node-red/`, sau khi đã `npm ci`, chạy `npm start`. Giữ terminal này chạy; không khởi động instance thứ hai nếu cổng 1880 đã được runtime dự án sử dụng.
+1. Chạy `Start.bat` sau khi thiết lập bằng `Setup.bat`; không khởi động instance thứ hai nếu cổng 1880 đang được sử dụng.
 2. Mở `http://localhost:1880/smart-home/`. Website vẫn có đủ bốn trang khi không có thiết bị. “Website đã kết nối” không đồng nghĩa ESP32 đã xác minh.
 3. Trong VS Code workspace gốc `DoAn_IoT`, chọn **Wokwi: Select Config File** → `firmware/esp32/wokwi.toml`, rồi **Wokwi: Start Simulator**. Chỉ build lại nếu artifact thiếu hoặc đổi firmware/cấu hình; checkpoint giao diện không thay firmware.
 4. Giữ Node-RED và Wokwi chạy. Khi snapshot đã xác minh, website tự mở khóa điều khiển. Kiểm tra thay đổi cảm biến, bật/tắt bằng card và mô hình, mode, ACK/pending và chuyển trang; không F5 để đồng bộ.
 5. Dừng Wokwi để kiểm tra watchdog rồi chạy lại, quan sát dữ liệu cuối đã biết và phục hồi. Không suy ra Wokwi đã dừng chỉ vì telemetry mất; trạng thái tiến trình simulator cần kiểm tra riêng.
 
-Khi cập nhật website chỉ cần tải lại trình duyệt để lấy mã mới; không import/Deploy hoặc build frontend. Setup/Start/Stop của giai đoạn sau có thể dùng cùng `npm ci`/`npm start`; chưa bổ sung bộ script cài đặt riêng.
+Khi cập nhật website chỉ cần tải lại trình duyệt để lấy mã mới; không import/Deploy hoặc build frontend. Dùng `Stop.bat` để dừng runtime do công cụ khởi chạy.

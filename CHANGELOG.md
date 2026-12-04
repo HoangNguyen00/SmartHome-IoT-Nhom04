@@ -1,5 +1,11 @@
 # Changelog
 
+## Giai đoạn 05
+
+- Loại bỏ Dashboard FlowFuse cũ; giữ website riêng và các luồng nghiệp vụ.
+- Bổ sung Setup/Start/Stop trên Windows và cấu hình xác thực cục bộ riêng cho quản trị và website/API. Người dùng đã trực tiếp nghiệm thu Setup, Start, Stop, đăng nhập website và kết nối Wokwi; Wokwi vẫn được khởi chạy và dừng thủ công. Chỉ hỗ trợ localhost; chưa nghiệm thu toàn bộ E2E thực tế.
+- Giai đoạn 06 cần kiểm tra các trường hợp E2E còn thiếu, cài đặt trên máy Windows mới, mất mạng/thiếu phần mềm và WebSocket upgrade của đường dẫn cũ. `npm audit` ngày 04/12/2026 báo 37 cảnh báo (24 moderate, 13 high); cần đánh giá và xử lý phù hợp, không tự nâng cấp hàng loạt.
+
 ## Chưa phát hành
 
 - Giai đoạn 04: trợ lý nổi dùng nhận diện tiếng Việt của trình duyệt, nhập chữ, giữ để nói, truy vấn và API điều khiển sẵn có; microphone trong chat chỉ điền bản nháp, không tự gửi. HTTP 202 không phải ACK. Người dùng đã trực tiếp kiểm tra microphone trên Edge và chấp nhận phiên bản trợ lý cuối cùng; các trường hợp E2E chưa có bằng chứng đầy đủ được chuyển sang giai đoạn 06.

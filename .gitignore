@@ -9,6 +9,7 @@
 **/node_modules/
 **/.runtime/
 config/mqtt.json
+config/security.json
 node-red/*_cred.json
 node-red/.flows*.backup
 artifacts/

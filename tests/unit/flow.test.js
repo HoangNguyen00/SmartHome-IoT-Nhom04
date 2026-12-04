@@ -375,14 +375,11 @@ test("chuyển mode xóa candidate và buộc chờ telemetry mới", () => {
   assert.equal(state.lastValidTelemetryAt, null);
 });
 
-test("Dashboard có đủ dữ liệu, mode, điều khiển, cảnh báo và pending", () => {
-  const labels = new Set(flow.filter((node) => node.type === "ui-text").map((node) => node.label));
-  for (const label of [
-    "Nhiệt độ", "Độ ẩm", "LDR", "PIR", "Đèn", "Máy lạnh",
-    "Chế độ hiện tại", "Cảnh báo", "Xác nhận lệnh"
-  ]) assert.ok(labels.has(label), `Thiếu trường Dashboard: ${label}`);
-  for (const name of ["UI Light ON", "UI Light OFF", "UI AC ON", "UI AC OFF"]) find(name);
-  find("Dashboard kết nối / mở lại");
+test("Website riêng dùng API điều khiển và không còn node FlowFuse", () => {
+  assert.equal(flow.some(node=>node.type.startsWith('ui-')),false);
+  assert.deepEqual(byId.get('03b2000000000003').wires,[["08a1000000000001"],["d651594936826369"],["03b2000000000004"]]);
+  const website=fs.readFileSync(path.resolve(__dirname,'../../dashboard/state.js'),'utf8');
+  for(const token of ['temperature','humidity','ldr','pir','light','ac','pending','alerts'])assert.ok(website.includes(token),token);
 });
 
 test("firmware giữ đúng GPIO, MQTT contract và không có AUTO cục bộ", () => {

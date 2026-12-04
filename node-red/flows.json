@@ -68,8 +68,7 @@
     "y": 1200,
     "wires": [
       [
-        "841bf117067b64a2",
-        "52da4ed7966aa383"
+        "841bf117067b64a2"
       ]
     ]
   },
@@ -96,8 +95,7 @@
     "y": 1090,
     "wires": [
       [
-        "4c02e5d774ef5199",
-        "c28f8bf8bb4f2c01"
+        "4c02e5d774ef5199"
       ]
     ]
   },
@@ -124,8 +122,7 @@
     "y": 1560,
     "wires": [
       [
-        "27ea6d6754ef8bb9",
-        "b4ef24bfaa7d8d4c"
+        "27ea6d6754ef8bb9"
       ]
     ]
   },
@@ -152,8 +149,7 @@
     "y": 1370,
     "wires": [
       [
-        "da5b6c981ccb5c11",
-        "39b076766c85e83a"
+        "da5b6c981ccb5c11"
       ]
     ]
   },
@@ -876,102 +872,6 @@
     ]
   },
   {
-    "id": "b4ef24bfaa7d8d4c",
-    "type": "ui-text",
-    "z": "1704257105cf8767",
-    "group": "3a623af2625c6a5f",
-    "order": 1,
-    "width": 0,
-    "height": 0,
-    "name": "UI Temperature",
-    "label": "Nhiệt độ",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 1940,
-    "y": 1620,
-    "wires": []
-  },
-  {
-    "id": "52da4ed7966aa383",
-    "type": "ui-text",
-    "z": "1704257105cf8767",
-    "group": "3a623af2625c6a5f",
-    "order": 0,
-    "width": 0,
-    "height": 0,
-    "name": "UI Humidity",
-    "label": "Độ ẩm",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 1930,
-    "y": 1200,
-    "wires": []
-  },
-  {
-    "id": "c28f8bf8bb4f2c01",
-    "type": "ui-text",
-    "z": "1704257105cf8767",
-    "group": "3a623af2625c6a5f",
-    "order": 0,
-    "width": 0,
-    "height": 0,
-    "name": "UI LDR",
-    "label": "LDR",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 1920,
-    "y": 1090,
-    "wires": []
-  },
-  {
-    "id": "39b076766c85e83a",
-    "type": "ui-text",
-    "z": "1704257105cf8767",
-    "group": "3a623af2625c6a5f",
-    "order": 0,
-    "width": 0,
-    "height": 0,
-    "name": "UI PIR",
-    "label": "PIR",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 1920,
-    "y": 1250,
-    "wires": []
-  },
-  {
     "id": "b379d6c6ac71ec9c",
     "type": "change",
     "z": "1704257105cf8767",
@@ -993,9 +893,7 @@
     "x": 2600,
     "y": 670,
     "wires": [
-      [
-        "5cbb31f6e2fde9af"
-      ]
+      []
     ]
   },
   {
@@ -1020,291 +918,7 @@
     "x": 2600,
     "y": 900,
     "wires": [
-      [
-        "7358919f0ec3bfab"
-      ]
-    ]
-  },
-  {
-    "id": "5cbb31f6e2fde9af",
-    "type": "ui-text",
-    "z": "1704257105cf8767",
-    "group": "f7fd4b0407e9eee7",
-    "order": 1,
-    "width": 0,
-    "height": 0,
-    "name": "UI Light",
-    "label": "Đèn",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 2810,
-    "y": 670,
-    "wires": []
-  },
-  {
-    "id": "7358919f0ec3bfab",
-    "type": "ui-text",
-    "z": "1704257105cf8767",
-    "group": "f7fd4b0407e9eee7",
-    "order": 2,
-    "width": 0,
-    "height": 0,
-    "name": "UI AC",
-    "label": "Máy lạnh",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 2810,
-    "y": 900,
-    "wires": []
-  },
-  {
-    "id": "76acd92f7b5545a4",
-    "type": "ui-button",
-    "z": "1704257105cf8767",
-    "group": "a45381eb72219c6a",
-    "name": "UI Light ON",
-    "label": "Bật đèn",
-    "order": 1,
-    "width": 0,
-    "height": 0,
-    "emulateClick": false,
-    "tooltip": "",
-    "color": "",
-    "bgcolor": "",
-    "className": "",
-    "icon": "",
-    "iconPosition": "left",
-    "payload": "{\"device\":\"light\",\"command\":\"ON\"}",
-    "payloadType": "json",
-    "topic": "",
-    "topicType": "str",
-    "buttonColor": "",
-    "textColor": "",
-    "iconColor": "",
-    "enableClick": true,
-    "enablePointerdown": false,
-    "pointerdownPayload": "",
-    "pointerdownPayloadType": "str",
-    "enablePointerup": false,
-    "pointerupPayload": "",
-    "pointerupPayloadType": "str",
-    "x": 1160,
-    "y": 360,
-    "wires": [
-      [
-        "08a1000000000001"
-      ]
-    ]
-  },
-  {
-    "id": "3e6bcfb941cbdc49",
-    "type": "ui-button",
-    "z": "1704257105cf8767",
-    "group": "a45381eb72219c6a",
-    "name": "UI Light OFF",
-    "label": "Tắt đèn",
-    "order": 2,
-    "width": 0,
-    "height": 0,
-    "emulateClick": false,
-    "tooltip": "",
-    "color": "",
-    "bgcolor": "",
-    "className": "",
-    "icon": "",
-    "iconPosition": "left",
-    "payload": "{\"device\":\"light\",\"command\":\"OFF\"}",
-    "payloadType": "json",
-    "topic": "",
-    "topicType": "str",
-    "buttonColor": "",
-    "textColor": "",
-    "iconColor": "",
-    "enableClick": true,
-    "enablePointerdown": false,
-    "pointerdownPayload": "",
-    "pointerdownPayloadType": "str",
-    "enablePointerup": false,
-    "pointerupPayload": "",
-    "pointerupPayloadType": "str",
-    "x": 1150,
-    "y": 420,
-    "wires": [
-      [
-        "08a1000000000001"
-      ]
-    ]
-  },
-  {
-    "id": "9f525f67b5555883",
-    "type": "ui-button",
-    "z": "1704257105cf8767",
-    "group": "a45381eb72219c6a",
-    "name": "UI AC ON",
-    "label": "Bật máy lạnh",
-    "order": 3,
-    "width": 0,
-    "height": 0,
-    "emulateClick": false,
-    "tooltip": "",
-    "color": "",
-    "bgcolor": "",
-    "className": "",
-    "icon": "",
-    "iconPosition": "left",
-    "payload": "{\"device\":\"ac\",\"command\":\"ON\"}",
-    "payloadType": "json",
-    "topic": "",
-    "topicType": "str",
-    "buttonColor": "",
-    "textColor": "",
-    "iconColor": "",
-    "enableClick": true,
-    "enablePointerdown": false,
-    "pointerdownPayload": "",
-    "pointerdownPayloadType": "str",
-    "enablePointerup": false,
-    "pointerupPayload": "",
-    "pointerupPayloadType": "str",
-    "x": 1160,
-    "y": 140,
-    "wires": [
-      [
-        "08a1000000000001"
-      ]
-    ]
-  },
-  {
-    "id": "42cdf963624eab74",
-    "type": "ui-button",
-    "z": "1704257105cf8767",
-    "group": "a45381eb72219c6a",
-    "name": "UI AC OFF",
-    "label": "Tắt máy lạnh",
-    "order": 4,
-    "width": 0,
-    "height": 0,
-    "emulateClick": false,
-    "tooltip": "",
-    "color": "",
-    "bgcolor": "",
-    "className": "",
-    "icon": "",
-    "iconPosition": "left",
-    "payload": "{\"device\":\"ac\",\"command\":\"OFF\"}",
-    "payloadType": "json",
-    "topic": "",
-    "topicType": "str",
-    "buttonColor": "",
-    "textColor": "",
-    "iconColor": "",
-    "enableClick": true,
-    "enablePointerdown": false,
-    "pointerdownPayload": "",
-    "pointerdownPayloadType": "str",
-    "enablePointerup": false,
-    "pointerupPayload": "",
-    "pointerupPayloadType": "str",
-    "x": 1160,
-    "y": 190,
-    "wires": [
-      [
-        "08a1000000000001"
-      ]
-    ]
-  },
-  {
-    "id": "3decf3684f92fa4b",
-    "type": "ui-button",
-    "z": "1704257105cf8767",
-    "group": "5104b9e35e3744d2",
-    "name": "UI AUTO Mode",
-    "label": "AUTO",
-    "order": 1,
-    "width": 0,
-    "height": 0,
-    "emulateClick": false,
-    "tooltip": "Chuyển hệ thống sang chế độ tự động",
-    "color": "",
-    "bgcolor": "",
-    "className": "",
-    "icon": "",
-    "iconPosition": "left",
-    "payload": "AUTO",
-    "payloadType": "str",
-    "topic": "control/mode",
-    "topicType": "str",
-    "buttonColor": "",
-    "textColor": "",
-    "iconColor": "",
-    "enableClick": true,
-    "enablePointerdown": false,
-    "pointerdownPayload": "",
-    "pointerdownPayloadType": "str",
-    "enablePointerup": false,
-    "pointerupPayload": "",
-    "pointerupPayloadType": "str",
-    "x": 1470,
-    "y": 750,
-    "wires": [
-      [
-        "d651594936826369"
-      ]
-    ]
-  },
-  {
-    "id": "b3664d762afbcc98",
-    "type": "ui-button",
-    "z": "1704257105cf8767",
-    "group": "5104b9e35e3744d2",
-    "name": "UI MANUAL Mode",
-    "label": "MANUAL",
-    "order": 2,
-    "width": 0,
-    "height": 0,
-    "emulateClick": false,
-    "tooltip": "Chuyển hệ thống sang chế độ điều khiển thủ công",
-    "color": "",
-    "bgcolor": "",
-    "className": "",
-    "icon": "",
-    "iconPosition": "left",
-    "payload": "MANUAL",
-    "payloadType": "str",
-    "topic": "control/mode",
-    "topicType": "str",
-    "buttonColor": "",
-    "textColor": "",
-    "iconColor": "",
-    "enableClick": true,
-    "enablePointerdown": false,
-    "pointerdownPayload": "",
-    "pointerdownPayloadType": "str",
-    "enablePointerup": false,
-    "pointerupPayload": "",
-    "pointerupPayloadType": "str",
-    "x": 1460,
-    "y": 860,
-    "wires": [
-      [
-        "d651594936826369"
-      ]
+      []
     ]
   },
   {
@@ -1323,7 +937,6 @@
     "y": 980,
     "wires": [
       [
-        "658a49b035514017",
         "df4967e50a3a6a60",
         "02d0000000000002"
       ],
@@ -1331,30 +944,6 @@
         "df0d60a617943a88"
       ]
     ]
-  },
-  {
-    "id": "658a49b035514017",
-    "type": "ui-text",
-    "z": "1704257105cf8767",
-    "group": "5104b9e35e3744d2",
-    "order": 3,
-    "width": 0,
-    "height": 0,
-    "name": "UI Control Mode",
-    "label": "Chế độ hiện tại",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 1940,
-    "y": 910,
-    "wires": []
   },
   {
     "id": "df4967e50a3a6a60",
@@ -1409,34 +998,9 @@
     "y": 1670,
     "wires": [
       [
-        "12e65d090b6d219c",
         "f37d26be15c97e82"
       ]
     ]
-  },
-  {
-    "id": "12e65d090b6d219c",
-    "type": "ui-text",
-    "z": "1704257105cf8767",
-    "group": "3a623af2625c6a5f",
-    "order": 0,
-    "width": 0,
-    "height": 0,
-    "name": "UI Cảnh báo",
-    "label": "Cảnh báo",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 2220,
-    "y": 1670,
-    "wires": []
   },
   {
     "id": "f37d26be15c97e82",
@@ -1496,7 +1060,6 @@
     "y": 1510,
     "wires": [
       [
-        "12e65d090b6d219c",
         "f37d26be15c97e82",
         "02d0000000000002"
       ]
@@ -1532,142 +1095,6 @@
     "willMsg": {},
     "userProps": "",
     "sessionExpiry": ""
-  },
-  {
-    "id": "3a623af2625c6a5f",
-    "type": "ui-group",
-    "name": "Cảm biến",
-    "page": "e6f78cbefe40bf09",
-    "width": 6,
-    "height": 1,
-    "order": 1,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default",
-    "tab": ""
-  },
-  {
-    "id": "f7fd4b0407e9eee7",
-    "type": "ui-group",
-    "name": "Thiết bị",
-    "page": "e6f78cbefe40bf09",
-    "width": 6,
-    "height": 1,
-    "order": 2,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default",
-    "tab": ""
-  },
-  {
-    "id": "a45381eb72219c6a",
-    "type": "ui-group",
-    "name": "Điều khiển",
-    "page": "e6f78cbefe40bf09",
-    "width": 6,
-    "height": 1,
-    "order": 3,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default",
-    "tab": ""
-  },
-  {
-    "id": "5104b9e35e3744d2",
-    "type": "ui-group",
-    "name": "Chế độ vận hành",
-    "page": "e6f78cbefe40bf09",
-    "width": 6,
-    "height": 1,
-    "order": 4,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default",
-    "tab": ""
-  },
-  {
-    "id": "e6f78cbefe40bf09",
-    "type": "ui-page",
-    "name": "Điều khiển cũ (đối chiếu)",
-    "ui": "b44262186bec0708",
-    "path": "/control",
-    "icon": "home",
-    "layout": "grid",
-    "theme": "c913bf07e526f536",
-    "breakpoints": [
-      {
-        "name": "Default",
-        "px": "0",
-        "cols": "3"
-      },
-      {
-        "name": "Tablet",
-        "px": "576",
-        "cols": "6"
-      },
-      {
-        "name": "Small Desktop",
-        "px": "768",
-        "cols": "9"
-      },
-      {
-        "name": "Desktop",
-        "px": "1024",
-        "cols": "12"
-      }
-    ],
-    "tabs": [],
-    "order": 1,
-    "className": "",
-    "visible": true,
-    "disabled": false
-  },
-  {
-    "id": "b44262186bec0708",
-    "type": "ui-base",
-    "name": "My Dashboard",
-    "path": "/dashboard",
-    "appIcon": "",
-    "includeClientData": true,
-    "acceptsClientConfig": [
-      "ui-notification",
-      "ui-control"
-    ],
-    "showPathInSidebar": false,
-    "headerContent": "page",
-    "navigationStyle": "default",
-    "titleBarStyle": "default",
-    "showReconnectNotification": true,
-    "notificationDisplayTime": 1,
-    "showDisconnectNotification": true,
-    "allowInstall": false
-  },
-  {
-    "id": "c913bf07e526f536",
-    "type": "ui-theme",
-    "name": "Default Theme",
-    "colors": {
-      "surface": "#fcfcfd",
-      "primary": "#0d74ce",
-      "bgPage": "#f9f9fb",
-      "groupBg": "#ffffff",
-      "groupOutline": "#d9d9e0"
-    },
-    "sizes": {
-      "density": "default",
-      "pagePadding": "12px",
-      "groupGap": "12px",
-      "groupBorderRadius": "4px",
-      "widgetGap": "12px"
-    }
   },
   {
     "id": "52f67c0bc328a9d8",
@@ -1731,21 +1158,6 @@
     ]
   },
   {
-    "id": "08a1000000000003",
-    "type": "ui-control",
-    "z": "1704257105cf8767",
-    "name": "Dashboard kết nối / mở lại",
-    "ui": "b44262186bec0708",
-    "events": "all",
-    "x": 1420,
-    "y": 810,
-    "wires": [
-      [
-        "d651594936826369"
-      ]
-    ]
-  },
-  {
     "id": "08a1000000000004",
     "type": "function",
     "z": "1704257105cf8767",
@@ -1760,34 +1172,8 @@
     "x": 2300,
     "y": 480,
     "wires": [
-      [
-        "08a1000000000005"
-      ]
+      []
     ]
-  },
-  {
-    "id": "08a1000000000005",
-    "type": "ui-text",
-    "z": "1704257105cf8767",
-    "group": "f7fd4b0407e9eee7",
-    "order": 3,
-    "width": 0,
-    "height": 0,
-    "name": "UI Xác nhận lệnh",
-    "label": "Xác nhận lệnh",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": true,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 2570,
-    "y": 480,
-    "wires": []
   },
   {
     "id": "0200000000000001",
@@ -1809,7 +1195,6 @@
         "02d0000000000001"
       ],
       [
-        "12e65d090b6d219c",
         "f37d26be15c97e82",
         "df0d60a617943a88",
         "02d000000000000a"
