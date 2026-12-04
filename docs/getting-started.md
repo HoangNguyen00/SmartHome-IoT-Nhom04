@@ -18,11 +18,13 @@ Chạy `init` một lần để tạo `config/mqtt.json`; file cục bộ không
 
 Nếu PowerShell không tìm thấy `pio`, mở terminal PlatformIO trong VS Code hoặc đưa PlatformIO Core vào PATH. Mở `http://localhost:1880/dashboard/smart-home`; editor ở cổng 1880. Dừng runtime bằng Ctrl+C. Không khởi chạy song song nhiều instance với cùng broker/topic khi có thiết bị đang hoạt động.
 
-Để mô phỏng từ workspace gốc `DoAn_IoT`, build firmware; trong VS Code chọn **Wokwi: Select Config File**, chọn `firmware/esp32/wokwi.toml`, rồi chạy **Wokwi: Start Simulator**. Cách chọn file và chạy từ workspace gốc đã được dùng trong smoke test trước 03A; bố cục và firmware 03A vẫn cần được kiểm tra trực quan. Bản firmware có nhiều module C++ và header được sinh khi build; chưa xác minh cách đưa trực tiếp project này lên Wokwi Web.
+Để mô phỏng từ workspace gốc `DoAn_IoT`, build firmware; trong VS Code chọn **Wokwi: Select Config File**, chọn `firmware/esp32/wokwi.toml`, rồi chạy **Wokwi: Start Simulator**. Bản firmware có nhiều module C++ và header được sinh khi build; chưa xác minh cách đưa trực tiếp project này lên Wokwi Web.
+
+Khi `diagram.json` thay đổi, dừng và đóng tab mô phỏng cũ, lưu file, chọn lại `firmware/esp32/wokwi.toml` và khởi chạy simulator. Nếu vẫn thấy sơ đồ cũ, dùng **Developer: Reload Window**, chọn lại cấu hình rồi chạy lại. Build firmware chỉ cập nhật binary, không chứng minh tab simulator đã nạp sơ đồ mới. Kiểm tra đúng file `firmware/esp32/diagram.json` nằm cạnh `wokwi.toml`; chưa xác định nguyên nhân phiên trước hiển thị sơ đồ cũ.
 
 ## Serial NORMAL và DEBUG
 
-Mặc định firmware build ở mức NORMAL, tốc độ Serial 115200 baud. Thời gian trong log là mili giây từ lúc khởi động. `đã gửi` chỉ phản ánh kết quả gửi qua client MQTT, không chứng minh bên nhận đã xử lý.
+Mặc định firmware build ở mức NORMAL, tốc độ Serial 115200 baud. Timestamp dạng `HH:MM:SS` là thời gian từ lúc khởi động; số giờ tự mở rộng khi chạy lâu. Mỗi mẫu có một dòng, tiêu đề bảng lặp sau 30 mẫu hoặc sau sự kiện. NORMAL giữ thông báo ngắn; topic, payload và định danh đầy đủ nằm trong DEBUG. Log dùng ASCII để giảm lỗi font. `sent` chỉ phản ánh kết quả gửi qua client MQTT, không chứng minh bên nhận đã xử lý.
 
 Để build DEBUG trong PowerShell, tại gốc repository:
 

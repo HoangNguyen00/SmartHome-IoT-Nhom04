@@ -5,16 +5,23 @@
 #include "sensors.h"
 #include "diagnostics.h"
 
+bool monitorHeaderNeeded = true;
 namespace { unsigned long lastReadTime = 0; unsigned long sampleNumber = 0; }
 
 void setup() {
   Serial.begin(115200);
-  LOG_NORMAL("KHỞI ĐỘNG", "Nhà thông minh IoT - Nhóm 04");
+  Serial.println();
+#if SMART_HOME_DEBUG
+  Serial.println("SMART HOME IOT - NHOM 04 | DEBUG");
+#else
+  Serial.println("SMART HOME IOT - NHOM 04 | NORMAL");
+#endif
+  Serial.println("ESP32 DevKit V1 | DHT22 / LDR / PIR");
   devicesBegin();
   sensorsBegin();
   mqttBegin();
   lastReadTime = millis();
-  LOG_NORMAL("KHỞI ĐỘNG", "Cảm biến và relay đã khởi tạo");
+  LOG_NORMAL("SYSTEM", "Sensors and relays initialized");
 }
 
 void loop() {
@@ -23,9 +30,24 @@ void loop() {
   if (now - lastReadTime < READ_INTERVAL) return;
   lastReadTime = now;
   const SensorSample sample = sensorsRead();
-  LOG_NORMAL("CẢM BIẾN", "Mẫu %lu | %.1f °C | Độ ẩm %.1f %%",
-                ++sampleNumber, sample.temperature, sample.humidity);
-  LOG_NORMAL("CẢM BIẾN", "LDR ADC %d | PIR %s", sample.ldr, sample.motion ? "HIGH" : "LOW");
-  LOG_NORMAL("THIẾT BỊ", "Đèn %s | Máy lạnh %s", lightIsOn() ? "ON" : "OFF", acIsOn() ? "ON" : "OFF");
+  if (monitorHeaderNeeded || sampleNumber % 30 == 0) {
+    Serial.println();
+    Serial.println("TIME       | TEMP   | HUM    | LDR  | PIR  | LIGHT | AC");
+    Serial.println("-----------+--------+--------+------+------+-------+----");
+    monitorHeaderNeeded = false;
+  }
+  ++sampleNumber;
+  char time[24], temperature[12], humidity[12];
+  formatUptime(time, sizeof(time));
+  if (sample.valid) {
+    snprintf(temperature, sizeof(temperature), "%.1fC", sample.temperature);
+    snprintf(humidity, sizeof(humidity), "%.1f%%", sample.humidity);
+  } else {
+    snprintf(temperature, sizeof(temperature), "ERR");
+    snprintf(humidity, sizeof(humidity), "ERR");
+  }
+  Serial.printf("%-10s | %6s | %6s | %4d | %-4s | %-5s | %s\r\n",
+                time, temperature, humidity, sample.ldr, sample.motion ? "HIGH" : "LOW",
+                lightIsOn() ? "ON" : "OFF", acIsOn() ? "ON" : "OFF");
   mqttPublishTelemetry(sample);
 }

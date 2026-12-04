@@ -12,7 +12,7 @@
 
 Giữ ESP32 DevKit V1 và GPIO: DHT22 4, LDR 34, PIR 13, relay đèn 18, relay máy lạnh 19. Broker và namespace lấy từ `config/mqtt.json` cục bộ; ba topic là `<namespace>/telemetry`, `<namespace>/command`, `<namespace>/status`. Giữ hợp đồng JSON, `ON`/`OFF`, `HIGH`/`LOW`; không thay ngưỡng, quy tắc hoặc kiến trúc ngoài yêu cầu. Không commit cấu hình cục bộ.
 
-Dùng tên kỹ thuật rõ nghĩa, UTF-8 và tiếng Việt có dấu cho tài liệu, giao diện, log. Tránh đổi tên hoặc định dạng hàng loạt không cần thiết.
+Dùng tên kỹ thuật rõ nghĩa, UTF-8 và tiếng Việt có dấu cho tài liệu và giao diện. Log Serial firmware dùng ASCII để tương thích terminal. Tránh đổi tên hoặc định dạng hàng loạt không cần thiết.
 
 ## Kiểm thử và Git
 

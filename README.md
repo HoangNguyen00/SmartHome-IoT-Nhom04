@@ -56,7 +56,7 @@ Lệnh `init` chỉ tạo cấu hình một lần và không ghi đè file đã 
 
 Mở Node-RED tại `http://localhost:1880`, Dashboard tại `http://localhost:1880/dashboard/smart-home`. Runtime dùng `node-red/.runtime/`, không dùng flow của `~/.node-red`. Broker công khai không cung cấp bảo mật chỉ nhờ namespace riêng.
 
-Để chạy Wokwi từ workspace gốc `DoAn_IoT`, build firmware, chọn **Wokwi: Select Config File** và chọn `firmware/esp32/wokwi.toml`, sau đó chạy **Wokwi: Start Simulator**. `wokwi.toml` trỏ tới firmware build tại `.pio/build/esp32dev/`. Chi tiết và cách bật log DEBUG ở [hướng dẫn cài đặt](docs/getting-started.md).
+Để chạy Wokwi từ workspace gốc `DoAn_IoT`, build firmware, chọn **Wokwi: Select Config File** và chọn `firmware/esp32/wokwi.toml`, sau đó chạy **Wokwi: Start Simulator**. Khi thay đổi sơ đồ, đóng simulator cũ và chọn lại cấu hình; nếu vẫn thấy sơ đồ cũ, reload cửa sổ VS Code. `wokwi.toml` trỏ tới firmware build tại `.pio/build/esp32dev/`. Chi tiết và cách bật log DEBUG ở [hướng dẫn cài đặt](docs/getting-started.md).
 
 ## Tài liệu và giới hạn
 

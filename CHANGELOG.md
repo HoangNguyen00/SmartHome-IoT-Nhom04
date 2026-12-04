@@ -2,7 +2,7 @@
 
 ## Chưa phát hành
 
-- Chuẩn hóa chú thích sơ đồ Wokwi, bố cục Node-RED Editor và log firmware NORMAL/DEBUG; không thay đổi giao thức điều khiển.
+- Tinh gọn giao diện kỹ thuật: sơ đồ Wokwi, bố trí Node-RED theo kết nối và log Serial ASCII dạng bảng với hai mức NORMAL/DEBUG.
 
 - Dọn nguồn lịch sử đã bảo toàn trong Git; đồng bộ chất lượng trạng thái khi mất telemetry.
 

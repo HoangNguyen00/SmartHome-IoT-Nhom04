@@ -57,7 +57,7 @@ void newSession() {
 bool publishMessage(const char* topic, const char* payload, bool retained) {
   const bool success = mqtt.publish(topic, payload, retained);
   LOG_DEBUG("MQTT DEBUG", "Publish %s: %s", topic, payload);
-  if (!success) LOG_NORMAL("LỖI", "MQTT không gửi được tới %s", topic);
+  if (!success) LOG_NORMAL("ERROR", "MQTT publish failed");
   return success;
 }
 
@@ -67,7 +67,7 @@ void publishStatus(const char* requestId = nullptr) {
     snprintf(payload, sizeof(payload), "{\"type\":\"snapshot\",\"requestId\":\"%s\",\"sessionId\":\"%s\",\"revision\":%lu,\"light\":\"%s\",\"ac\":\"%s\"}",
              requestId, sessionId, (unsigned long)revision, lightIsOn() ? "ON" : "OFF", acIsOn() ? "ON" : "OFF");
     const bool sent = publishMessage(TOPIC_STATUS, payload, false);
-    LOG_NORMAL("ĐỒNG BỘ", "Gửi snapshot: %s | revision %lu", sent ? "đã gửi" : "thất bại", (unsigned long)revision);
+    LOG_NORMAL("SYNC", "Snapshot %s | revision %lu", sent ? "sent" : "failed", (unsigned long)revision);
     LOG_DEBUG("MQTT DEBUG", "requestId=%s sessionId=%s", requestId, sessionId);
   } else {
     snprintf(payload, sizeof(payload), "{\"type\":\"snapshot\",\"sessionId\":\"%s\",\"revision\":%lu,\"light\":\"%s\",\"ac\":\"%s\"}",
@@ -83,27 +83,27 @@ void publishAck(const char* id, const char* device, const char* command,
            id, sessionId, device, command, result, (unsigned long)stateRevision,
            light ? "ON" : "OFF", ac ? "ON" : "OFF");
   const bool sent = publishMessage(TOPIC_STATUS, ack, false);
-  LOG_NORMAL("ACK", "%s %s: %s | revision %lu", device, command, result, (unsigned long)stateRevision);
-  LOG_NORMAL("ACK", "Gửi MQTT: %s", sent ? "đã gửi" : "thất bại");
+  LOG_NORMAL("ACK", "%s %s %s | rev %lu | %s", device, command, result,
+             (unsigned long)stateRevision, sent ? "sent" : "send failed");
   LOG_DEBUG("MQTT DEBUG", "commandId=%s sessionId=%s revision=%lu", id, sessionId, (unsigned long)stateRevision);
 }
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
   if (strcmp(topic, TOPIC_COMMAND) != 0) return;
-  LOG_DEBUG("MQTT DEBUG", "Nhận %s: %.*s", topic, (int)length, (const char*)payload);
+  LOG_DEBUG("MQTT DEBUG", "Receive %s: %.*s", topic, (int)length, (const char*)payload);
   JsonDocument doc;
   const DeserializationError error = deserializeJson(doc, payload, length);
-  if (error) { LOG_NORMAL("LỖI", "JSON MQTT không hợp lệ: %s", error.c_str()); return; }
+  if (error) { LOG_NORMAL("ERROR", "Invalid MQTT JSON: %s", error.c_str()); return; }
   const char* type = doc["type"];
   if (type && strcmp(type, "sync") == 0) {
     if (validString(doc, "requestId") && validId(doc["requestId"])) {
-      LOG_NORMAL("ĐỒNG BỘ", "Nhận yêu cầu sync");
+      LOG_NORMAL("SYNC", "Sync request received");
       publishStatus(doc["requestId"]);
-    } else LOG_NORMAL("LỖI", "Yêu cầu sync không hợp lệ");
+    } else LOG_NORMAL("ERROR", "Invalid sync request");
     return;
   }
   if (!validString(doc, "sessionId") || strcmp(doc["sessionId"], sessionId) != 0) {
-    LOG_NORMAL("LỖI", "Bỏ qua lệnh sai phiên");
+    LOG_NORMAL("ERROR", "Command rejected: session mismatch");
     return;
   }
   const char* device = doc["device"];
@@ -113,10 +113,10 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
       !validString(doc, "commandId") || !validId(commandId) ||
       (strcmp(device, "light") != 0 && strcmp(device, "ac") != 0) ||
       (strcmp(command, "ON") != 0 && strcmp(command, "OFF") != 0)) {
-    LOG_NORMAL("LỖI", "Lệnh hoặc dữ liệu thiết bị không hợp lệ");
+    LOG_NORMAL("ERROR", "Invalid command or device");
     return;
   }
-  LOG_NORMAL("LỆNH", "Nhận %s %s", device, command);
+  LOG_NORMAL("CMD", "Received %s %s", device, command);
   LOG_DEBUG("MQTT DEBUG", "commandId=%s sessionId=%s revision=%lu", commandId, sessionId, (unsigned long)revision);
   for (const auto& record : recentCommands) {
     if (strcmp(record.id, commandId) == 0) {
@@ -126,7 +126,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
       return;
     }
   }
-  if (!devicesApply(device, command)) { LOG_NORMAL("LỖI", "Không thực thi được lệnh thiết bị"); return; }
+  if (!devicesApply(device, command)) { LOG_NORMAL("ERROR", "Device command failed"); return; }
   ++revision;
   CommandRecord& record = recentCommands[nextCommand++ % 16];
   snprintf(record.id, sizeof(record.id), "%s", commandId);
@@ -136,7 +136,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   record.light = lightIsOn();
   record.ac = acIsOn();
   publishAck(record.id, record.device, record.command, "applied", record.revision, record.light, record.ac);
-  LOG_NORMAL("THIẾT BỊ", "Đèn %s | Máy lạnh %s", lightIsOn() ? "ON" : "OFF", acIsOn() ? "ON" : "OFF");
+  LOG_NORMAL("STATE", "Light %s | AC %s", lightIsOn() ? "ON" : "OFF", acIsOn() ? "ON" : "OFF");
   statusPending = true;
 }
 }
@@ -144,27 +144,27 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 void mqttBegin() {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
-  LOG_NORMAL("WI-FI", "Đang kết nối Wokwi-GUEST");
+  LOG_NORMAL("WI-FI", "Connecting Wokwi-GUEST");
   WiFi.begin("Wokwi-GUEST", "", 6);
   snprintf(clientId, sizeof(clientId), "nhom04-%012llX-%08lX",
            (unsigned long long)ESP.getEfuseMac(), (unsigned long)esp_random());
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(mqttCallback);
   mqtt.setSocketTimeout(2);
-  if (!mqtt.setBufferSize(768)) LOG_NORMAL("LỖI", "Không thể cấp phát bộ đệm MQTT");
-  LOG_NORMAL("MQTT", "Broker %s:%u", MQTT_HOST, MQTT_PORT);
+  if (!mqtt.setBufferSize(768)) LOG_NORMAL("ERROR", "MQTT buffer allocation failed");
+  LOG_DEBUG("MQTT DEBUG", "Broker %s:%u", MQTT_HOST, MQTT_PORT);
 }
 
 void mqttService() {
   if (WiFi.status() != WL_CONNECTED) {
-    if (wifiWasConnected) LOG_NORMAL("WI-FI", "Mất kết nối; đang phục hồi");
+    if (wifiWasConnected) LOG_NORMAL("WI-FI", "Disconnected; reconnecting");
     wifiWasConnected = false;
-    if (mqttWasConnected) LOG_NORMAL("MQTT", "Mất kết nối");
+    if (mqttWasConnected) LOG_NORMAL("MQTT", "Disconnected");
     mqttWasConnected = false;
     commandSubscribeSent = false;
     return;
   }
-  if (!wifiWasConnected) LOG_NORMAL("WI-FI", "Đã kết nối");
+  if (!wifiWasConnected) LOG_NORMAL("WI-FI", "Connected");
   wifiWasConnected = true;
   if (mqtt.connected()) {
     mqtt.loop();
@@ -172,11 +172,12 @@ void mqttService() {
     if (!commandSubscribeSent && now - lastSubscribeAttempt >= MQTT_RETRY_INTERVAL) {
       lastSubscribeAttempt = now;
       commandSubscribeSent = mqtt.subscribe(TOPIC_COMMAND);
-      LOG_NORMAL("MQTT", "SUBSCRIBE %s: %s", TOPIC_COMMAND, commandSubscribeSent ? "đã gửi" : "thất bại, sẽ thử lại");
+      LOG_NORMAL("MQTT", "Subscribe command: %s", commandSubscribeSent ? "sent" : "failed; retrying");
+      LOG_DEBUG("MQTT DEBUG", "Subscribe topic: %s", TOPIC_COMMAND);
       if (commandSubscribeSent) statusPending = true;
     }
   } else {
-    if (mqttWasConnected) LOG_NORMAL("MQTT", "Mất kết nối; đang thử lại");
+    if (mqttWasConnected) LOG_NORMAL("MQTT", "Disconnected; retrying");
     mqttWasConnected = false;
     commandSubscribeSent = false;
     const unsigned long now = millis();
@@ -188,11 +189,12 @@ void mqttService() {
       lastSubscribeAttempt = now;
       commandSubscribeSent = mqtt.subscribe(TOPIC_COMMAND);
       mqttWasConnected = true;
-      LOG_NORMAL("MQTT", "Đã kết nối");
-      LOG_NORMAL("MQTT", "SUBSCRIBE %s: %s", TOPIC_COMMAND, commandSubscribeSent ? "đã gửi" : "thất bại, sẽ thử lại");
+      LOG_NORMAL("MQTT", "Connected");
+      LOG_NORMAL("MQTT", "Subscribe command: %s", commandSubscribeSent ? "sent" : "failed; retrying");
+      LOG_DEBUG("MQTT DEBUG", "Subscribe topic: %s", TOPIC_COMMAND);
       LOG_DEBUG("MQTT DEBUG", "sessionId=%s revision=%lu", sessionId, (unsigned long)revision);
       statusPending = true;
-    } else LOG_NORMAL("LỖI", "MQTT kết nối thất bại (mã %d)", mqtt.state());
+    } else LOG_NORMAL("ERROR", "MQTT connect failed (code %d)", mqtt.state());
   }
   if (mqtt.connected() && statusPending) publishStatus();
 }
@@ -200,8 +202,8 @@ void mqttService() {
 bool mqttIsConnected() { return mqtt.connected(); }
 
 void mqttPublishTelemetry(const SensorSample& sample) {
-  if (!mqtt.connected()) { LOG_NORMAL("MQTT", "Bỏ qua telemetry: mất kết nối"); return; }
-  if (!sample.valid) { LOG_NORMAL("LỖI", "Bỏ qua telemetry: DHT22 không hợp lệ"); return; }
+  if (!mqtt.connected()) { LOG_NORMAL("MQTT", "Telemetry skipped: disconnected"); return; }
+  if (!sample.valid) { LOG_NORMAL("ERROR", "Telemetry skipped: invalid DHT22"); return; }
   char payload[256];
   snprintf(payload, sizeof(payload), "{\"temperature\":%.1f,\"humidity\":%.1f,\"ldr\":%d,\"pir\":\"%s\",\"sessionId\":\"%s\",\"revision\":%lu}",
            sample.temperature, sample.humidity, sample.ldr, sample.motion ? "HIGH" : "LOW",

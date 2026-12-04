@@ -6,15 +6,15 @@
     {
       "type": "wokwi-esp32-devkit-v1",
       "id": "esp",
-      "top": 0,
-      "left": -25,
+      "top": 40,
+      "left": 0,
       "attrs": {}
     },
     {
       "type": "wokwi-dht22",
       "id": "dht",
-      "top": -180,
-      "left": -420,
+      "top": -140,
+      "left": 20,
       "attrs": {
         "temperature": "31"
       }
@@ -22,15 +22,15 @@
     {
       "type": "wokwi-photoresistor-sensor",
       "id": "ldr",
-      "top": 0,
-      "left": -420,
+      "top": -5,
+      "left": -240,
       "attrs": {}
     },
     {
       "type": "wokwi-pir-motion-sensor",
       "id": "pir",
-      "top": 190,
-      "left": -420,
+      "top": 175,
+      "left": -220,
       "attrs": {
         "delayTime": "300"
       }
@@ -38,22 +38,22 @@
     {
       "type": "wokwi-relay-module",
       "id": "relay_light",
-      "top": -130,
-      "left": 260,
+      "top": 10,
+      "left": 220,
       "attrs": {}
     },
     {
       "type": "wokwi-relay-module",
       "id": "relay_ac",
-      "top": 170,
-      "left": 260,
+      "top": 215,
+      "left": 220,
       "attrs": {}
     },
     {
       "type": "wokwi-resistor",
       "id": "r_light",
-      "top": -95,
-      "left": 450,
+      "top": 42,
+      "left": 410,
       "attrs": {
         "value": "220"
       }
@@ -61,8 +61,8 @@
     {
       "type": "wokwi-led",
       "id": "led_light",
-      "top": -140,
-      "left": 550,
+      "top": -5,
+      "left": 515,
       "attrs": {
         "color": "yellow",
         "label": "LIGHT"
@@ -71,8 +71,8 @@
     {
       "type": "wokwi-resistor",
       "id": "r_ac",
-      "top": 205,
-      "left": 450,
+      "top": 247,
+      "left": 410,
       "attrs": {
         "value": "220"
       }
@@ -80,65 +80,11 @@
     {
       "type": "wokwi-led",
       "id": "led_ac",
-      "top": 160,
-      "left": 550,
+      "top": 200,
+      "left": 515,
       "attrs": {
         "color": "blue",
         "label": "AC"
-      }
-    },
-    {
-      "type": "wokwi-text",
-      "id": "label_dht",
-      "left": -460,
-      "top": -240,
-      "attrs": {
-        "text": "DHT22 | Nhiệt độ / độ ẩm | GPIO 4"
-      }
-    },
-    {
-      "type": "wokwi-text",
-      "id": "label_ldr",
-      "left": -460,
-      "top": -55,
-      "attrs": {
-        "text": "LDR | Ánh sáng ADC | GPIO 34"
-      }
-    },
-    {
-      "type": "wokwi-text",
-      "id": "label_pir",
-      "left": -460,
-      "top": 135,
-      "attrs": {
-        "text": "PIR | Chuyển động | GPIO 13"
-      }
-    },
-    {
-      "type": "wokwi-text",
-      "id": "label_esp",
-      "left": -40,
-      "top": -70,
-      "attrs": {
-        "text": "ESP32 DevKit V1"
-      }
-    },
-    {
-      "type": "wokwi-text",
-      "id": "label_light",
-      "left": 250,
-      "top": -195,
-      "attrs": {
-        "text": "Relay đèn | GPIO 18"
-      }
-    },
-    {
-      "type": "wokwi-text",
-      "id": "label_ac",
-      "left": 250,
-      "top": 105,
-      "attrs": {
-        "text": "Relay máy lạnh | GPIO 19"
       }
     }
   ],
@@ -159,163 +105,288 @@
       "esp:GND",
       "dht:GND",
       "black",
-      []
+      [
+        "h-35",
+        "v-210",
+        "*",
+        "v14"
+      ]
     ],
     [
       "esp:GND",
       "ldr:GND",
       "black",
-      []
+      [
+        "h-45",
+        "*",
+        "h24"
+      ]
     ],
     [
       "esp:GND",
       "pir:GND",
       "black",
-      []
+      [
+        "h-55",
+        "*",
+        "v24"
+      ]
     ],
     [
       "esp:GND",
       "relay_light:GND",
       "black",
-      []
+      [
+        "v65",
+        "h150",
+        "*",
+        "h-18"
+      ]
     ],
     [
       "esp:GND",
       "relay_ac:GND",
       "black",
-      []
+      [
+        "v75",
+        "h160",
+        "*",
+        "h-28"
+      ]
     ],
     [
       "led_light:K",
       "esp:GND",
       "black",
-      []
+      [
+        "v340",
+        "h-90",
+        "*",
+        "v65"
+      ]
     ],
     [
       "led_ac:K",
       "esp:GND",
       "black",
-      []
+      [
+        "v135",
+        "h-100",
+        "*",
+        "v75"
+      ]
     ],
     [
       "relay_ac:NO",
       "r_ac:1",
       "green",
-      []
+      [
+        "h22",
+        "*",
+        "h-12"
+      ]
     ],
     [
       "ldr:VCC",
       "esp:3V3",
       "red",
-      []
+      [
+        "h40",
+        "v170",
+        "*",
+        "h-24"
+      ]
     ],
     [
       "ldr:AO",
       "esp:D34",
       "green",
-      []
+      [
+        "h32",
+        "*",
+        "h-22"
+      ]
     ],
     [
       "pir:VCC",
       "esp:VIN",
       "red",
-      []
+      [
+        "v35",
+        "h150",
+        "*",
+        "h-35"
+      ]
     ],
     [
       "pir:OUT",
       "esp:D13",
       "green",
-      []
+      [
+        "v24",
+        "h135",
+        "*",
+        "h-24"
+      ]
     ],
     [
       "dht:VCC",
       "esp:VIN",
       "red",
-      []
+      [
+        "v25",
+        "h-110",
+        "*",
+        "h-35",
+        "v50"
+      ]
     ],
     [
       "dht:SDA",
       "esp:D4",
       "green",
-      []
+      [
+        "v16",
+        "h115",
+        "*",
+        "h20"
+      ]
     ],
     [
       "relay_light:NO",
       "r_light:1",
       "green",
-      []
+      [
+        "h22",
+        "*",
+        "h-12"
+      ]
     ],
     [
       "relay_light:VCC",
       "esp:VIN",
       "red",
-      []
+      [
+        "h-70",
+        "v155",
+        "*",
+        "h-35"
+      ]
     ],
     [
       "relay_light:GND",
       "esp:GND.1",
       "black",
-      []
+      [
+        "h-28",
+        "*",
+        "h28"
+      ]
     ],
     [
       "relay_light:IN",
       "esp:D18",
-      "green",
-      []
+      "blue",
+      [
+        "h-18",
+        "*",
+        "h20"
+      ]
     ],
     [
       "relay_light:COM",
       "esp:VIN",
       "red",
-      []
+      [
+        "h20",
+        "v-65",
+        "*",
+        "h-45",
+        "v55"
+      ]
     ],
     [
       "relay_ac:VCC",
       "esp:VIN",
       "red",
-      []
+      [
+        "h-80",
+        "*",
+        "h-45",
+        "v65"
+      ]
     ],
     [
       "relay_ac:GND",
       "esp:GND.1",
       "black",
-      []
+      [
+        "h-38",
+        "*",
+        "h38"
+      ]
     ],
     [
       "relay_ac:IN",
       "esp:D19",
-      "green",
-      []
+      "blue",
+      [
+        "h-18",
+        "*",
+        "h20"
+      ]
     ],
     [
       "relay_ac:COM",
       "esp:VIN",
       "red",
-      []
+      [
+        "h30",
+        "v100",
+        "*",
+        "h-55",
+        "v75"
+      ]
     ],
     [
       "led_light:A",
       "r_light:2",
       "green",
-      []
+      [
+        "v28",
+        "*",
+        "h15"
+      ]
     ],
     [
       "led_light:C",
       "esp:GND.1",
       "black",
-      []
+      [
+        "v55",
+        "*",
+        "h50"
+      ]
     ],
     [
       "led_ac:A",
       "r_ac:2",
       "green",
-      []
+      [
+        "v28",
+        "*",
+        "h15"
+      ]
     ],
     [
       "led_ac:C",
       "esp:GND.1",
       "black",
-      []
+      [
+        "v55",
+        "*",
+        "h60"
+      ]
     ]
   ],
   "dependencies": {}
