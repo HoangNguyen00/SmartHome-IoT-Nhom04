@@ -31,7 +31,7 @@ Website chính: `http://localhost:1880/smart-home/`. Chạy `npm ci` lần đầ
 
 Đã đối chiếu extension Wokwi VS Code 4.1.0 trên máy: các command công khai gồm start/pause/resume/restart/stop, không có command đặt trực tiếp nhiệt độ/độ ẩm/LDR/PIR từ HTTP website. Tài liệu [Automation Scenarios](https://docs.wokwi.com/wokwi-ci/automation-scenarios) có `set-control` qua Wokwi CLI; đây không phải API đã xác minh điều khiển instance VS Code hiện đang mở. Chưa có cầu nối được kiểm thử giữa website và cảm biến của instance đó.
 
-Chức năng điều chỉnh môi trường từ website và 03C không thuộc phiên bản nộp đồ án. Tiếp tục thay cảm biến trực tiếp trong Wokwi. [Thiết kế đầu vào thử nghiệm ESP32](environment-test-input-design.md) được giữ để rà soát tài liệu, không triển khai firmware/MQTT hay cài thêm công cụ cho chức năng này. Sau nghiệm thu 03B, giai đoạn kế tiếp dự kiến là 04 – điều khiển bằng giọng nói.
+Chức năng điều chỉnh môi trường từ website và 03C không thuộc phiên bản nộp đồ án. Tiếp tục thay cảm biến trực tiếp trong Wokwi. [Thiết kế đầu vào thử nghiệm ESP32](environment-test-input-design.md) được giữ để rà soát tài liệu, không triển khai firmware/MQTT hay cài thêm công cụ cho chức năng này. Người dùng đã chấp nhận trợ lý giọng nói giai đoạn 04; xem [hướng dẫn trợ lý](assistant.md) và các trường hợp E2E còn cần kiểm tra ở giai đoạn 06.
 
 Biểu đồ chỉ dùng lịch sử RAM trả về; không điền dữ liệu giả. Dòng thời gian không nội suy trạng thái giữa các mốc hoặc nối qua mất xác minh. Thống kê timeout và ACK muộn có thể cùng đếm một command, nên biểu đồ kết quả không giả làm phân chia toàn bộ các lệnh độc lập. Không báo điện năng hoặc tiết kiệm điện.
 
@@ -64,4 +64,4 @@ Người dùng đã trực tiếp kiểm tra và chấp nhận giao diện 03B s
 4. Giữ Node-RED và Wokwi chạy. Khi snapshot đã xác minh, website tự mở khóa điều khiển. Kiểm tra thay đổi cảm biến, bật/tắt bằng card và mô hình, mode, ACK/pending và chuyển trang; không F5 để đồng bộ.
 5. Dừng Wokwi để kiểm tra watchdog rồi chạy lại, quan sát dữ liệu cuối đã biết và phục hồi. Không suy ra Wokwi đã dừng chỉ vì telemetry mất; trạng thái tiến trình simulator cần kiểm tra riêng.
 
-Khi cập nhật website chỉ cần tải lại trình duyệt để lấy mã mới; không import/Deploy hoặc build frontend. Setup/Start/Stop của giai đoạn sau có thể dùng cùng `npm ci`/`npm start`, chưa bổ sung bộ script cài đặt hoặc giọng nói.
+Khi cập nhật website chỉ cần tải lại trình duyệt để lấy mã mới; không import/Deploy hoặc build frontend. Setup/Start/Stop của giai đoạn sau có thể dùng cùng `npm ci`/`npm start`; chưa bổ sung bộ script cài đặt riêng.

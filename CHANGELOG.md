@@ -2,6 +2,8 @@
 
 ## Chưa phát hành
 
+- Giai đoạn 04: trợ lý nổi dùng nhận diện tiếng Việt của trình duyệt, nhập chữ, giữ để nói, truy vấn và API điều khiển sẵn có; microphone trong chat chỉ điền bản nháp, không tự gửi. HTTP 202 không phải ACK. Người dùng đã trực tiếp kiểm tra microphone trên Edge và chấp nhận phiên bản trợ lý cuối cùng; các trường hợp E2E chưa có bằng chứng đầy đủ được chuyển sang giai đoạn 06.
+
 - 03B: thay timeline tràn bằng danh sách hoạt động gọn; chi tiết lịch sử mở hộp thoại độc lập; bộ lọc nhanh chỉ xác nhận sau khi tải thành công; chỉ báo kết nối theo trạng thái thực, hỗ trợ reduced motion. Người dùng đã trực tiếp kiểm tra và chấp nhận giao diện; E2E Wokwi–MQTT–Website còn thực hiện tại giai đoạn 06. Loại 03C điều chỉnh môi trường khỏi phiên bản hiện tại; lưu thiết kế cũ để rà soát tài liệu.
 
 - Final polish 03B: toast tự ẩn theo sự kiện, unknown switch trung tính, ba tab analytics và tải theo nhu cầu, System 5 sự kiện, tooltip trên toàn plot; bỏ ngưỡng ngắt đường 6 giây sai với tốc độ Wokwi. Lưu thiết kế đầu vào thử nghiệm ngoài phạm vi phiên bản hiện tại, không mở rộng firmware/MQTT.

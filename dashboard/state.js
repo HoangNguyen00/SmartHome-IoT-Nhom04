@@ -73,12 +73,13 @@ export default {
       this.notify(kind==='device'?`${payload.command==='ON'?'Đang bật':'Đang tắt'} ${payload.device==='light'?'đèn':'máy lạnh'}… Chuyển sang Thủ công.`:'Đang chuyển chế độ…','pending');
       try {
         const {status,body:result} = await postJson(kind,payload);
-        if(status===202 && result.accepted)this.notify(kind==='device'?'Đã gửi yêu cầu. Chờ thiết bị phản hồi…':'Đã gửi yêu cầu chuyển chế độ.','pending');
-        else {if(payload.device){this.locks[payload.device]=0;delete this.visualTargets[payload.device];}this.notify(({409:'Thiết bị chưa sẵn sàng hoặc đang xử lý. Vui lòng thử lại sau.',403:'Không thể gửi yêu cầu từ địa chỉ này.',400:'Yêu cầu chưa hợp lệ. Vui lòng tải lại trang.'})[status] || 'Không thể điều khiển lúc này. Vui lòng thử lại sau.','error');}
+        if(status===202 && result.accepted){this.notify(kind==='device'?'Đã gửi yêu cầu. Chờ thiết bị phản hồi…':'Đã gửi yêu cầu chuyển chế độ.','pending');return {accepted:true};}
+        else {if(payload.device){this.locks[payload.device]=0;delete this.visualTargets[payload.device];}this.notify(({409:'Thiết bị chưa sẵn sàng hoặc đang xử lý. Vui lòng thử lại sau.',403:'Không thể gửi yêu cầu từ địa chỉ này.',400:'Yêu cầu chưa hợp lệ. Vui lòng tải lại trang.'})[status] || 'Không thể điều khiển lúc này. Vui lòng thử lại sau.','error');return {accepted:false};}
       } catch (_) {
         this.notify('Chưa nhận được phản hồi. Không tự gửi lại; hãy kiểm tra trạng thái thiết bị.','error');
         this.connected = false;
         if(payload.device){this.locks[payload.device]=0;delete this.visualTargets[payload.device];}
+        return {accepted:false,uncertain:true};
       } finally { this.sending = false;this.sendingDevice=null;this.sendingCommand=null; }
     },
     accept(snapshot) {
