@@ -3,16 +3,18 @@
 #include "devices.h"
 #include "mqtt_client.h"
 #include "sensors.h"
+#include "diagnostics.h"
 
 namespace { unsigned long lastReadTime = 0; unsigned long sampleNumber = 0; }
 
 void setup() {
   Serial.begin(115200);
+  LOG_NORMAL("KHỞI ĐỘNG", "Nhà thông minh IoT - Nhóm 04");
   devicesBegin();
   sensorsBegin();
   mqttBegin();
   lastReadTime = millis();
-  Serial.println("[KHỞI ĐỘNG] Nhà thông minh IoT - Nhóm 04");
+  LOG_NORMAL("KHỞI ĐỘNG", "Cảm biến và relay đã khởi tạo");
 }
 
 void loop() {
@@ -21,9 +23,9 @@ void loop() {
   if (now - lastReadTime < READ_INTERVAL) return;
   lastReadTime = now;
   const SensorSample sample = sensorsRead();
-  Serial.printf("[CẢM BIẾN] Mẫu %lu | Nhiệt độ: %.1f °C | Độ ẩm: %.1f %% | LDR: %d | PIR: %s\r\n",
-                ++sampleNumber, sample.temperature, sample.humidity, sample.ldr, sample.motion ? "HIGH" : "LOW");
-  Serial.printf("[THIẾT BỊ] Đèn: %s | Máy lạnh: %s | MQTT: %s\r\n",
-                lightIsOn() ? "BẬT" : "TẮT", acIsOn() ? "BẬT" : "TẮT", mqttIsConnected() ? "KẾT NỐI" : "MẤT KẾT NỐI");
+  LOG_NORMAL("CẢM BIẾN", "Mẫu %lu | %.1f °C | Độ ẩm %.1f %%",
+                ++sampleNumber, sample.temperature, sample.humidity);
+  LOG_NORMAL("CẢM BIẾN", "LDR ADC %d | PIR %s", sample.ldr, sample.motion ? "HIGH" : "LOW");
+  LOG_NORMAL("THIẾT BỊ", "Đèn %s | Máy lạnh %s", lightIsOn() ? "ON" : "OFF", acIsOn() ? "ON" : "OFF");
   mqttPublishTelemetry(sample);
 }

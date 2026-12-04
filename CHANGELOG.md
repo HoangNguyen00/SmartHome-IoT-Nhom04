@@ -2,6 +2,8 @@
 
 ## Chưa phát hành
 
+- Chuẩn hóa chú thích sơ đồ Wokwi, bố cục Node-RED Editor và log firmware NORMAL/DEBUG; không thay đổi giao thức điều khiển.
+
 - Dọn nguồn lịch sử đã bảo toàn trong Git; đồng bộ chất lượng trạng thái khi mất telemetry.
 
 - Bổ sung snapshot ứng dụng, lịch sử JSONL phiên bản mới và thống kê theo sự kiện đã đối chiếu; lọc telemetry phiên cũ trước hiển thị, logging và watchdog.
