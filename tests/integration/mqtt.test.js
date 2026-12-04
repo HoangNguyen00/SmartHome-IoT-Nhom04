@@ -95,7 +95,7 @@ for (const loggingFailure of [false, true]) test(
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.match(output, /Started flows/);
-  const dashboard = await fetch(`http://127.0.0.1:${uiPort}/dashboard/smart-home`);
+  const dashboard = await fetch(`http://127.0.0.1:${uiPort}/smart-home/`);
   assert.equal(dashboard.status, 200);
   const dataUrl = `http://127.0.0.1:${uiPort}/smart-home/data`;
   const readData = async (path) => {
@@ -106,6 +106,18 @@ for (const loggingFailure of [false, true]) test(
   const initial = await readData('/snapshot');
   assert.equal(initial.sensor.value, null);
   assert.equal(initial.devices.light.reported, null);
+  assert.match(await dashboard.text(),/id="app"/);
+  for(const file of ['app.js','state.js','api.js','pages.js','room.js','components.js','register.js','styles.css','vendor/vue.esm-browser.prod.js'])
+    assert.equal((await fetch(`http://127.0.0.1:${uiPort}/smart-home/${file}`)).status,200);
+  const control = async (kind,body,expected,headers={}) => {
+    const response=await fetch(`http://127.0.0.1:${uiPort}/smart-home/control/${kind}`,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+    assert.equal(response.status,expected);return response.json();
+  };
+  await control('device',{device:'fan',command:'ON'},400);
+  await control('device',{device:'light',command:'ON'},403,{Origin:'http://evil.test'});
+  await control('device',{device:'light',command:'ON'},415,{'Content-Type':'text/plain'});
+  const malformed=await fetch(`http://127.0.0.1:${uiPort}/smart-home/control/device`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{broken'});
+  assert.equal(malformed.status,400);
   client = mqtt.connect(`mqtt://127.0.0.1:${mqttPort}`);
   await once(client, 'connect');
   const received = [];
@@ -123,6 +135,9 @@ for (const loggingFailure of [false, true]) test(
     JSON.stringify(topic.endsWith('/status') || topic.endsWith('/telemetry') ?
       { sessionId, revision, ...payload } : payload), (error) => error ? reject(error) : resolve()));
   assert.deepEqual(observedCommands, [], 'Telemetry retained không được tạo lệnh AUTO');
+  await control('device',{device:'light',command:'ON'},409);
+  await new Promise(resolve=>setTimeout(resolve,100));
+  assert.deepEqual(observedCommands, [], 'Dashboard không được gửi command khi ESP32 chưa xác minh');
   assert.ok(!received.some((entry) => entry.topic === `${ns}/events` && entry.payload.verified === true),
     'Snapshot retained không được xác minh thiết bị');
   await publish(`${ns}/telemetry`, { device: 'light', command: 'ON' });
@@ -176,12 +191,15 @@ for (const loggingFailure of [false, true]) test(
   const recent = await readData('/history?group=command&limit=1');
   assert.equal(recent.length, 1);
   assert.equal(recent[0].commandId, auto.commandId);
-  await publish(`${ns}/manual-test`, { device: 'light', command: 'ON' });
+  const accepted = await control('device',{device:'light',command:'ON'},202);
+  assert.equal(accepted.confirmed,false);
   for (let i = 0; i < 50 && commands().length < 2; i++) await new Promise((resolve) => setTimeout(resolve, 100));
   const manual = commands()[1]?.payload;
   assert.equal(manual.device, 'light'); assert.equal(manual.command, 'ON');
   assert.match(manual.commandId, /^[A-Za-z0-9_-]{1,64}$/);
   assert.notEqual(manual.commandId, auto.commandId);
+  await control('device',{device:'light',command:'OFF'},409);
+  await control('mode',{mode:'MANUAL'},202);
   await publish(`${ns}/manual-test`, { device: 'light', command: 'OFF' });
   for (let i = 0; i < 50 && commands().length < 3; i++) await new Promise((resolve) => setTimeout(resolve, 100));
   const replacement = commands()[2]?.payload;
@@ -196,6 +214,12 @@ for (const loggingFailure of [false, true]) test(
     entry.payload.event === 'command_confirmed' && entry.payload.commandId === replacement.commandId);
   for (let i = 0; i < 50 && !replacementConfirmed(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
   assert.ok(replacementConfirmed());
+  for(const mode of ['AUTO','MANUAL']) {
+    await control('mode',{mode},202);
+    let current;
+    for(let i=0;i<20;i++) {current=await readData('/snapshot');if(current.mode===mode)break;await new Promise(resolve=>setTimeout(resolve,50));}
+    assert.equal(current.mode,mode,'HTTP mode phải đi qua bộ quản lý và cập nhật SystemState');
+  }
   await publish(`${ns}/status`, ack(replacement));
   await publish(`${ns}/manual-test`, { device: 'light', command: 'ON' });
   for (let i = 0; i < 50 && commands().length < 4; i++) await new Promise((resolve) => setTimeout(resolve, 100));

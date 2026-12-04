@@ -14,7 +14,7 @@
 1. **Sensing / Physical:** DHT22, LDR, PIR và hai relay trong sơ đồ Wokwi.
 2. **Network / Connectivity:** ESP32 DevKit V1, Wi-Fi và MQTT.
 3. **Middleware:** MQTT broker và Node-RED xử lý dữ liệu, automation, trạng thái.
-4. **Application:** FlowFuse Dashboard giám sát và điều khiển qua trình duyệt.
+4. **Application:** Website riêng giám sát và điều khiển qua HTTP API của Node-RED.
 
 ```text
 Cảm biến → ESP32 → MQTT → Node-RED → Dashboard
@@ -22,7 +22,7 @@ Cảm biến → ESP32 → MQTT → Node-RED → Dashboard
              └────── relay ───────────┘
 ```
 
-Project dùng PlatformIO/Arduino, Wokwi, Node.js, Node-RED và FlowFuse Dashboard. Broker mẫu là `broker.hivemq.com:1883`; ba topic được tạo từ namespace riêng trong cấu hình MQTT.
+Project dùng PlatformIO/Arduino, Wokwi, Node.js, Node-RED và website HTML/CSS/SVG/Vue cục bộ. FlowFuse Dashboard cũ chỉ tạm giữ đối chiếu. Broker mẫu là `broker.hivemq.com:1883`; ba topic được tạo từ namespace riêng trong cấu hình MQTT.
 
 Lệnh AUTO và MANUAL có `commandId` và `sessionId`; ESP32 trả ACK không retain sau khi thực hiện relay. Node-RED xác minh phiên bằng sync và requestId, kiểm tra revision, chỉ xác nhận ACK khớp lệnh và phục hồi AUTO có giới hạn. Xem [giao thức MQTT](docs/mqtt-protocol.md) để cập nhật đồng thời firmware và flow.
 
@@ -31,6 +31,7 @@ Lệnh AUTO và MANUAL có `commandId` và `sessionId`; ESP32 trả ACK không r
 ```text
 firmware/esp32/  Project PlatformIO, firmware, sơ đồ và cấu hình Wokwi
 node-red/        flows.json, cấu hình và dependency runtime cục bộ
+dashboard/       Website riêng HTML/CSS/SVG/Vue, Node-RED phục vụ httpStatic
 tests/unit/      Kiểm thử flow và hợp đồng firmware
 docs/            Tài liệu kỹ thuật
 tests/integration/ Kiểm thử MQTT với broker cô lập
@@ -54,14 +55,20 @@ npm start
 
 Lệnh `init` chỉ tạo cấu hình một lần và không ghi đè file đã có. Node-RED đọc cùng cấu hình khi khởi chạy; firmware đọc khi build. Sau khi đổi cấu hình, phải build lại firmware và khởi động lại Node-RED. Xem [cấu hình MQTT](docs/configuration.md).
 
-Mở Node-RED tại `http://localhost:1880`, Dashboard tại `http://localhost:1880/dashboard/smart-home`. Runtime dùng `node-red/.runtime/`, không dùng flow của `~/.node-red`. Broker công khai không cung cấp bảo mật chỉ nhờ namespace riêng.
+Mở Node-RED tại `http://localhost:1880`, website tại `http://localhost:1880/smart-home/`. Runtime chỉ lắng nghe `127.0.0.1`, dùng `node-red/.runtime/`, không dùng flow của `~/.node-red`. Không mở API điều khiển chưa xác thực ra Internet. Broker công khai không cung cấp bảo mật chỉ nhờ namespace riêng.
+
+Website có bốn trang: Tổng quan với phòng axonometric tương tác; Điều khiển hai thiết bị và chế độ; Thống kê & lịch sử với biểu đồ/bộ lọc; Hệ thống với kết nối/cảnh báo. Tất cả dùng chung SystemState và HTTP API tới bộ điều phối hiện có. `npm start` phục vụ website trực tiếp, không cần import, Deploy hay build frontend. Dashboard cũ tại `/dashboard/control` đang giữ để đối chiếu; website không liên kết tới nó. Xem [Dashboard](docs/dashboard.md).
+
+Công tắc phân biệt đang xử lý và chưa rõ trạng thái, không hiển thị dữ liệu cũ như trạng thái hiện tại. Lịch sử mặc định 10 dòng/trang (chọn 10/20/50), ba tab tách Thống kê/Hoạt động/Lịch sử trong tập bản ghi đã tải, giữ nguyên trang khi tự cập nhật. Phiên bản nộp đồ án không có chức năng chỉnh môi trường từ website; tiếp tục điều chỉnh cảm biến trực tiếp tại Wokwi. [Phương án kỹ thuật](docs/environment-test-input-design.md) được lưu lại để rà soát tài liệu, không thuộc kế hoạch phiên bản hiện tại.
 
 Để chạy Wokwi từ workspace gốc `DoAn_IoT`, build firmware, chọn **Wokwi: Select Config File** và chọn `firmware/esp32/wokwi.toml`, sau đó chạy **Wokwi: Start Simulator**. Khi thay đổi sơ đồ, đóng simulator cũ và chọn lại cấu hình; nếu vẫn thấy sơ đồ cũ, reload cửa sổ VS Code. `wokwi.toml` trỏ tới firmware build tại `.pio/build/esp32dev/`. Chi tiết và cách bật log DEBUG ở [hướng dẫn cài đặt](docs/getting-started.md).
 
 ## Tài liệu và giới hạn
 
 - [Kiến trúc](docs/architecture.md), [quy tắc tự động hóa](docs/automation-rules.md), [phần cứng](docs/hardware.md), [giao thức MQTT](docs/mqtt-protocol.md), [mô hình dữ liệu](docs/data-model.md), [phát triển và kiểm thử](docs/development.md).
-- Test tự động không thay thế kiểm thử thực tế Wokwi–MQTT–Dashboard. Điều khiển giọng nói, mô hình phòng 2.5D và Dashboard tùy chỉnh chưa được triển khai trong giai đoạn này.
+- 03B: người dùng đã trực tiếp kiểm tra và chấp nhận giao diện website sau các sửa lỗi cuối. Việc chấp nhận giao diện không xác nhận toàn bộ trường hợp E2E.
+- Giai đoạn 06 cần kiểm thử thực tế website–Node-RED–MQTT–ESP32 Wokwi: telemetry/cảm biến và hiển thị; AUTO/MANUAL, hai relay và ACK đúng lệnh; pending/timeout, dữ liệu cũ; mất telemetry hoặc MQTT, đồng bộ phiên và phục hồi không phát lại lệnh; lịch sử, thống kê và cảnh báo. Kiểm tra thêm tương tác responsive, bàn phím, light/dark và console trên trình duyệt thực nếu chưa có kết quả cho từng trường hợp. Không dùng MQTT client giả lập để kết luận Wokwi E2E thành công.
+- Giai đoạn tiếp theo là 04 – điều khiển bằng giọng nói, chưa triển khai. 03C điều chỉnh cảm biến từ website không thuộc phạm vi phiên bản hiện tại. Dashboard FlowFuse cũ và dependency vẫn còn; việc loại bỏ cần được đánh giá, thực hiện và kiểm thử riêng sau khi thay thế đầy đủ.
 - Broker công khai không phù hợp để gửi dữ liệu nhạy cảm. Project là đồ án môn học, chưa phải hệ thống thương mại.
 
 Nhóm thực hiện: Nhóm 04.

@@ -16,7 +16,9 @@ npm start
 
 Chạy `init` một lần để tạo `config/mqtt.json`; file cục bộ không được commit. Nếu file đã tồn tại, lệnh từ chối ghi đè. Sửa file này để thay broker, port hoặc namespace; xem [cấu hình](configuration.md). Mỗi lần đổi phải build lại firmware và khởi động lại Node-RED.
 
-Nếu PowerShell không tìm thấy `pio`, mở terminal PlatformIO trong VS Code hoặc đưa PlatformIO Core vào PATH. Mở `http://localhost:1880/dashboard/smart-home`; editor ở cổng 1880. Dừng runtime bằng Ctrl+C. Không khởi chạy song song nhiều instance với cùng broker/topic khi có thiết bị đang hoạt động.
+Nếu PowerShell không tìm thấy `pio`, mở terminal PlatformIO trong VS Code hoặc đưa PlatformIO Core vào PATH. Mở `http://localhost:1880/smart-home/`; editor ở cổng 1880. Dừng runtime bằng Ctrl+C. Runtime chỉ lắng nghe localhost; không khởi chạy song song nhiều instance với cùng broker/topic khi có thiết bị đang hoạt động.
+
+`npm start` phục vụ trực tiếp website riêng `dashboard/`, không đồng bộ ui-template. Không cần import, Deploy, frontend server hoặc build frontend. Bốn trang vẫn mở được khi chưa bật Wokwi, hiển thị dữ liệu chưa xác minh và khóa điều khiển. Giao diện cũ tại `/dashboard/control` chỉ tạm giữ để đối chiếu; website không dẫn tới nó. Xem [Dashboard](dashboard.md); người dùng đã chấp nhận giao diện 03B, còn E2E thực tế được lên kế hoạch ở giai đoạn 06.
 
 Để mô phỏng từ workspace gốc `DoAn_IoT`, build firmware; trong VS Code chọn **Wokwi: Select Config File**, chọn `firmware/esp32/wokwi.toml`, rồi chạy **Wokwi: Start Simulator**. Bản firmware có nhiều module C++ và header được sinh khi build; chưa xác minh cách đưa trực tiếp project này lên Wokwi Web.
 

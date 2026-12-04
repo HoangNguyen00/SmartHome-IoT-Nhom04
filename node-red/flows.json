@@ -1596,9 +1596,9 @@
   {
     "id": "e6f78cbefe40bf09",
     "type": "ui-page",
-    "name": "Smart Home - Nhóm 04",
+    "name": "Điều khiển cũ (đối chiếu)",
     "ui": "b44262186bec0708",
-    "path": "/smart-home",
+    "path": "/control",
     "icon": "home",
     "layout": "grid",
     "theme": "c913bf07e526f536",
@@ -2127,5 +2127,70 @@
         "02d0000000000002"
       ]
     ]
+  },
+  {
+    "id": "03b2000000000001",
+    "type": "http in",
+    "z": "1704257105cf8767",
+    "name": "HTTP điều khiển thiết bị",
+    "url": "/smart-home/control/device",
+    "method": "post",
+    "upload": false,
+    "x": 2400,
+    "y": 1140,
+    "wires": [
+      [
+        "03b2000000000003"
+      ]
+    ]
+  },
+  {
+    "id": "03b2000000000002",
+    "type": "http in",
+    "z": "1704257105cf8767",
+    "name": "HTTP chế độ",
+    "url": "/smart-home/control/mode",
+    "method": "post",
+    "upload": false,
+    "x": 2400,
+    "y": 1200,
+    "wires": [
+      [
+        "03b2000000000003"
+      ]
+    ]
+  },
+  {
+    "id": "03b2000000000003",
+    "type": "function",
+    "z": "1704257105cf8767",
+    "name": "Kiểm tra yêu cầu HTTP",
+    "func": "return global.get('controlApi').handle(msg, global.get('systemState').snapshot());",
+    "outputs": 3,
+    "noerr": 0,
+    "x": 2670,
+    "y": 1140,
+    "wires": [
+      [
+        "08a1000000000001"
+      ],
+      [
+        "d651594936826369"
+      ],
+      [
+        "03b2000000000004"
+      ]
+    ]
+  },
+  {
+    "id": "03b2000000000004",
+    "type": "http response",
+    "z": "1704257105cf8767",
+    "name": "Kết quả tiếp nhận (không phải ACK)",
+    "statusCode": "",
+    "headers": {},
+    "x": 3010,
+    "y": 1200,
+    "wires": []
   }
 ]

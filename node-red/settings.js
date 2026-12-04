@@ -13,9 +13,15 @@ module.exports = {
   flowFile: path.join(__dirname, "flows.json"),
   nodesDir: path.join(__dirname, "node_modules", "@flowfuse", "node-red-dashboard"),
   uiPort: process.env.PORT || 1880,
+  uiHost: '127.0.0.1',
+  httpStatic: [
+    {path:path.join(__dirname,'../dashboard'),root:'/smart-home'},
+    {path:path.dirname(require.resolve('vue/dist/vue.esm-browser.prod.js')),root:'/smart-home/vendor'}
+  ],
   editorTheme: { projects: { enabled: false } },
   functionExternalModules: true,
   functionGlobalContext: {
+    controlApi: require('./lib/control-api'),
     CommandTracker: require("./lib/command-tracker").CommandTracker,
     systemState: new (require("./lib/system-state").SystemState)()
   }

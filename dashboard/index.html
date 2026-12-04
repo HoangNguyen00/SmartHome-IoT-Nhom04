@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17675a">
+  <title>Smart Home · Nhóm 04</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <noscript>Vui lòng bật JavaScript để sử dụng website Smart Home.</noscript>
+  <p id="startup-error" role="alert" hidden>Không thể khởi tạo giao diện. Hãy kiểm tra kết nối tới Node-RED rồi tải lại trang.</p>
+  <div id="app">
+    <div class="app-shell" :data-theme="theme">
+      <a href="#main-content" class="skip-link" @click.prevent="focusMain">Đến nội dung chính</a>
+      <button v-if="menuOpen" class="nav-backdrop" aria-label="Đóng điều hướng" @click="menuOpen=false"></button>
+      <aside class="sidebar" :class="{open:menuOpen}" aria-label="Điều hướng chính">
+        <a class="brand" href="#overview" @click="menuOpen=false"><span class="brand-mark"><app-icon name="home"></app-icon></span><span>Smart Home<small>Không gian của bạn</small></span></a>
+        <p class="nav-caption">Ngôi nhà của bạn</p>
+        <nav><a v-for="link in [{key:'overview',name:'Tổng quan',icon:'home'},{key:'control',name:'Điều khiển',icon:'devices'},{key:'analytics',name:'Thống kê & lịch sử',icon:'chart'},{key:'system',name:'Hệ thống',icon:'system'}]" :key="link.key" :href="'#'+link.key" :aria-current="page===link.key?'page':undefined" @click="menuOpen=false"><app-icon :name="link.icon"></app-icon><span>{{ link.name }}</span></a></nav>
+        <div class="sidebar-bottom"><div class="sidebar-status"><span class="status-dot" :class="appConnection"></span>{{ connected ? 'Đã kết nối' : fetching ? 'Đang đồng bộ…' : 'Chưa kết nối' }}</div><button class="theme-button" @click="toggleTheme"><app-icon :name="theme==='dark'?'sun':'moon'"></app-icon><span>{{ theme==='dark'?'Giao diện sáng':'Giao diện tối' }}</span></button></div>
+      </aside>
+      <div class="workspace">
+        <header class="app-header"><button class="menu-button" aria-label="Mở điều hướng" :aria-expanded="menuOpen" @click="menuOpen=!menuOpen"><app-icon name="menu"></app-icon></button><div class="breadcrumb">Smart Home <span>/</span> {{ pageTitle }}</div><a href="#system" class="header-health"><span class="status-dot" :class="deviceConnection"></span>{{ ready?'Ngôi nhà đã kết nối':deviceConnection==='syncing'?'Đang đồng bộ…':deviceConnection==='offline'?'Mất kết nối':'Thiết bị chưa sẵn sàng' }}</a></header>
+        <main id="main-content" class="main-content" tabindex="-1">
+          <div class="page-heading"><div><h1>{{ pageTitle }}</h1><p>{{ {overview:'Ngôi nhà trong tầm tay bạn.',control:'Điều chỉnh không gian theo cách của bạn.',analytics:'Nhìn lại môi trường và hoạt động trong nhà.',system:'Kết nối và những điều cần chú ý.'}[page] }}</p></div><span class="mode-badge">{{ snapshot?.mode==='AUTO'?'Tự động':snapshot?.mode==='MANUAL'?'Thủ công':'Chưa đồng bộ' }}</span></div>
+          <transition name="toast"><div class="inline-message command-notice" :class="noticeTone" role="status" v-if="notice"><app-icon :name="noticeTone==='success'?'check':noticeTone==='error'?'warning':'system'"></app-icon><i v-if="noticeTone==='pending'" class="spinner"></i><span>{{ notice }}</span><button @click="notice=''" aria-label="Đóng thông báo">×</button></div></transition>
+          <keep-alive><component :is="page+'-page'"></component></keep-alive>
+          <transition name="detail"><history-detail v-if="detailRecord"></history-detail></transition>
+          <footer class="app-footer">Smart Home <span>Cập nhật {{ dateTime(snapshot?.sensor?.receivedAt) }}</span></footer>
+        </main>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
