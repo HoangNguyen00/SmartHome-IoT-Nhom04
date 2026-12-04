@@ -1,22 +1,27 @@
 # Changelog
 
-## Giai đoạn 05
+## v1.0.0
+
+- Phát hành firmware ESP32 đọc DHT22/LDR/PIR và điều khiển hai relay qua MQTT; Node-RED xử lý AUTO/MANUAL, hysteresis, BR1/BR2, session, commandId và ACK.
+- Cung cấp website bốn trang, điều khiển và theo dõi trạng thái, lịch sử, thống kê, cảnh báo và trợ lý tiếng Việt bằng văn bản hoặc giọng nói.
+- Cung cấp công cụ Setup/Start/Stop cho Windows, xác thực tách biệt Editor và website/API, hướng dẫn sử dụng và mô phỏng Wokwi.
+- Kiểm thử đã thực hiện: 154 unit, 4 integration MQTT cô lập, build PlatformIO và 27 thao tác do người dùng nghiệm thu; số liệu và giới hạn xem README.
+
+## Lịch sử phát triển
 
 - Loại bỏ Dashboard FlowFuse cũ; giữ website riêng và các luồng nghiệp vụ.
 - Bổ sung Setup/Start/Stop trên Windows và cấu hình xác thực cục bộ riêng cho quản trị và website/API. Người dùng đã trực tiếp nghiệm thu Setup, Start, Stop, đăng nhập website và kết nối Wokwi; Wokwi vẫn được khởi chạy và dừng thủ công. Chỉ hỗ trợ localhost; chưa nghiệm thu toàn bộ E2E thực tế.
-- Giai đoạn 06 cần kiểm tra các trường hợp E2E còn thiếu, cài đặt trên máy Windows mới, mất mạng/thiếu phần mềm và WebSocket upgrade của đường dẫn cũ. `npm audit` ngày 04/12/2026 báo 37 cảnh báo (24 moderate, 13 high); cần đánh giá và xử lý phù hợp, không tự nâng cấp hàng loạt.
+- `npm audit` ngày 04/12/2026 báo 37 cảnh báo (24 moderate, 13 high); cần đánh giá và xử lý phù hợp, không tự nâng cấp hàng loạt.
 
-## Chưa phát hành
+- Trợ lý nổi dùng nhận diện tiếng Việt của trình duyệt, nhập chữ, giữ để nói, truy vấn và API điều khiển sẵn có; microphone trong chat chỉ điền bản nháp, không tự gửi. HTTP 202 không phải ACK.
 
-- Giai đoạn 04: trợ lý nổi dùng nhận diện tiếng Việt của trình duyệt, nhập chữ, giữ để nói, truy vấn và API điều khiển sẵn có; microphone trong chat chỉ điền bản nháp, không tự gửi. HTTP 202 không phải ACK. Người dùng đã trực tiếp kiểm tra microphone trên Edge và chấp nhận phiên bản trợ lý cuối cùng; các trường hợp E2E chưa có bằng chứng đầy đủ được chuyển sang giai đoạn 06.
+- Cải thiện danh sách hoạt động, hộp thoại lịch sử, bộ lọc nhanh và chỉ báo kết nối; hỗ trợ reduced motion.
 
-- 03B: thay timeline tràn bằng danh sách hoạt động gọn; chi tiết lịch sử mở hộp thoại độc lập; bộ lọc nhanh chỉ xác nhận sau khi tải thành công; chỉ báo kết nối theo trạng thái thực, hỗ trợ reduced motion. Người dùng đã trực tiếp kiểm tra và chấp nhận giao diện; E2E Wokwi–MQTT–Website còn thực hiện tại giai đoạn 06. Loại 03C điều chỉnh môi trường khỏi phiên bản hiện tại; lưu thiết kế cũ để rà soát tài liệu.
-
-- Final polish 03B: toast tự ẩn theo sự kiện, unknown switch trung tính, ba tab analytics và tải theo nhu cầu, System 5 sự kiện, tooltip trên toàn plot; bỏ ngưỡng ngắt đường 6 giây sai với tốc độ Wokwi. Lưu thiết kế đầu vào thử nghiệm ngoài phạm vi phiên bản hiện tại, không mở rộng firmware/MQTT.
+- Bổ sung toast theo sự kiện, trạng thái unknown trung tính, ba tab thống kê và tải theo nhu cầu; biểu đồ thể hiện gián đoạn theo dữ liệu thực tế.
 
 - Tinh chỉnh 03B hướng người dùng: sửa custom element HTML tự đóng làm mất chữ, hợp nhất responsive/tokens sáng tối, công tắc bốn trạng thái, thông báo theo xác nhận thực tế, SVG giữ hoạt ảnh qua polling, biểu đồ ngắt khoảng gián đoạn và lịch sử phân trang 10 dòng giữ trang đang xem.
 
-- Xây dựng website Smart Home riêng bốn trang, hệ thiết kế sáng/tối và responsive, phòng axonometric tương tác, công tắc thiết bị chung, biểu đồ SVG và bộ lọc lịch sử. Một vòng đọc API tuần tự, HTTP điều khiển qua bộ điều phối đã có; không đổi IoT Core. Bỏ ui-template Tổng quan và script đồng bộ; Dashboard cũ vẫn giữ tại `/dashboard/control` để đối chiếu, chưa loại bỏ dependency.
+- Xây dựng website Smart Home riêng bốn trang, hệ thiết kế sáng/tối và responsive, phòng axonometric tương tác, công tắc thiết bị chung, biểu đồ SVG và bộ lọc lịch sử. Một vòng đọc API tuần tự, HTTP điều khiển qua bộ điều phối đã có.
 
 - Tinh gọn giao diện kỹ thuật: sơ đồ Wokwi, bố trí Node-RED theo kết nối và log Serial ASCII dạng bảng với hai mức NORMAL/DEBUG.
 

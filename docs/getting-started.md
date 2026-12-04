@@ -14,7 +14,7 @@ Quy trình theo [tài liệu Wokwi](https://docs.wokwi.com/vscode/getting-starte
 
 ### Tải mã nguồn
 
-Repository [GitHub](https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04) hiện là private: cần đăng nhập và được chủ repository cấp quyền. Chọn nhánh `feat/final-release`, **Code → Download ZIP**, rồi giải nén. Hoặc, nếu đã cài Git và xác thực tài khoản được cấp quyền, mở terminal tại thư mục muốn chứa dự án và chạy `git clone -b feat/final-release https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04.git`. Mở **File → Open Folder** trong VS Code và chọn thư mục vừa giải nén/clone, nơi có `Setup.bat`, `firmware` và `node-red`.
+Repository [GitHub](https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04) hiện là private: cần đăng nhập và được chủ repository cấp quyền. Chọn nhánh chính thức `main`, **Code → Download ZIP**, rồi giải nén. Hoặc, nếu đã cài Git và xác thực tài khoản được cấp quyền, mở terminal tại thư mục muốn chứa dự án và chạy `git clone -b main https://github.com/HoangNguyen00/SmartHome-IoT-Nhom04.git`. Mở **File → Open Folder** trong VS Code và chọn thư mục vừa giải nén/clone, nơi có `Setup.bat`, `firmware` và `node-red`.
 
 ## Cài đặt lần đầu trên Windows
 
@@ -29,15 +29,15 @@ Nếu cổng 1880 đang bận, dừng đúng chương trình đang dùng cổng 
 
 Mật khẩu được lưu dưới dạng hash trong `config/security.json` cục bộ, không commit. Thiếu cấu hình này thì runtime từ chối khởi động. Bảo vệ file cục bộ và tài khoản Windows; HTTP Basic không mã hóa, chỉ dùng trên localhost. LAN và Internet không được hỗ trợ; broker công khai cũng không có xác thực hoặc mã hóa. Không dùng dữ liệu nhạy cảm.
 
-Node-RED phục vụ website trực tiếp, không cần import, Deploy hoặc build frontend. Bốn trang vẫn mở khi chưa bật Wokwi và thể hiện dữ liệu chưa xác minh. Dashboard FlowFuse cũ đã loại bỏ; xem [Dashboard](dashboard.md).
+Node-RED phục vụ website trực tiếp, không cần import, Deploy hoặc build frontend. Bốn trang vẫn mở khi chưa bật Wokwi và thể hiện dữ liệu chưa xác minh. Xem [website](dashboard.md).
 
-Để mô phỏng từ workspace gốc `DoAn_IoT`, build firmware; trong VS Code chọn **Wokwi: Select Config File**, chọn `firmware/esp32/wokwi.toml`, rồi chạy **Wokwi: Start Simulator**. Bản firmware có nhiều module C++ và header được sinh khi build; chưa xác minh cách đưa trực tiếp project này lên Wokwi Web.
+Để mô phỏng từ thư mục gốc dự án, build firmware; trong VS Code chọn **Wokwi: Select Config File**, chọn `firmware/esp32/wokwi.toml`, rồi chạy **Wokwi: Start Simulator**. Bản firmware có nhiều module C++ và header được sinh khi build; chưa xác minh cách đưa trực tiếp project này lên Wokwi Web.
 
 Trong Simulator, nhấn cảm biến để đổi giá trị, quan sát relay/LED và Serial Terminal. Nhấn nút Stop để dừng; chạy lại bằng **Wokwi: Start Simulator**. `platformio.ini` khai báo board, thư viện và môi trường build; `diagram.json` mô tả mạch; `wokwi.toml` trỏ tới `firmware.bin` (chương trình đã build) và `firmware.elf` (thông tin chương trình phục vụ debug), tương đối từ thư mục `firmware/esp32/`. Xem [cấu hình Wokwi](https://docs.wokwi.com/vscode/project-config) và [PlatformIO với Wokwi](https://docs.wokwi.com/vscode/platformio).
 
 Mở website `http://localhost:1880/smart-home/` bằng tài khoản Smart Home. Editor `http://localhost:1880/` dùng tài khoản quản trị, chỉ cần khi nghiên cứu flow; không cần import hay Deploy để sử dụng và không sửa/Deploy tùy tiện. Mở Editor, đăng nhập và chọn tab flow để xem node và dây nối. Chỉ khi website và thiết bị báo sẵn sàng mới điều khiển; mở website không chứng minh ESP32 đã kết nối.
 
-Wokwi không tự khởi chạy hoặc tự dừng theo `Start.bat` và `Stop.bat`: hãy dùng lệnh Start Simulator và nút Stop trong VS Code. Người dùng đã trực tiếp nghiệm thu quy trình Setup, Start, Stop, đăng nhập website và kết nối Wokwi; những tình huống E2E chưa xác minh vẫn cần kiểm tra ở giai đoạn 06.
+Wokwi không tự khởi chạy hoặc tự dừng theo `Start.bat` và `Stop.bat`: hãy dùng lệnh Start Simulator và nút Stop trong VS Code. Người dùng đã trực tiếp nghiệm thu quy trình Setup, Start, Stop, đăng nhập website và kết nối Wokwi.
 
 Khi `diagram.json` thay đổi, dừng và đóng tab mô phỏng cũ, lưu file, chọn lại `firmware/esp32/wokwi.toml` và khởi chạy simulator. Nếu vẫn thấy sơ đồ cũ, dùng **Developer: Reload Window**, chọn lại cấu hình rồi chạy lại. Build firmware chỉ cập nhật binary, không chứng minh tab simulator đã nạp sơ đồ mới. Kiểm tra đúng file `firmware/esp32/diagram.json` nằm cạnh `wokwi.toml`; chưa xác định nguyên nhân phiên trước hiển thị sơ đồ cũ.
 

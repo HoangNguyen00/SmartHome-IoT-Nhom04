@@ -10,8 +10,7 @@ Website chính: `http://localhost:1880/smart-home/`. Chạy `Setup.bat` lần đ
 - `state.js`: một trạng thái UI chung, không command manager thứ hai. `api.js`: truy xuất HTTP và chuẩn hóa bộ lọc thời gian.
 - `app.js` khởi tạo Vue trực tiếp trên DOM của website riêng. Vue 3.5.47 đã có trong dependency trước đó, nay khai báo trực tiếp và khóa phiên bản; bản trình duyệt được phục vụ cục bộ, không CDN.
 - Một vòng polling snapshot: đợi phản hồi xong rồi đặt hẹn 2 giây tiếp theo, timeout 8 giây; không nhiều request đọc đồng thời. Khoảng 10 giây, cùng vòng này chỉ đọc dữ liệu cần cho trang/tab hiện tại: Tổng quan lấy các sự kiện gần đây; Điều khiển chỉ dùng snapshot; Hệ thống lấy 5 sự kiện; tab Thống kê lấy statistics/sensor/system; tab Hoạt động lấy statistics/device/system; tab Lịch sử chỉ truy xuất theo bộ lọc. Bộ lọc mới được đánh phiên để bỏ phản hồi cũ. Tự phục hồi sau lỗi; rời website thì hủy timer/listener và bỏ phản hồi cũ. Đổi trang không tạo timer riêng. Không tự phát lại POST.
-- Loại bỏ ui-template Tổng quan, group/page/link/adapter riêng của nó, script dashboard-sync và prestart đồng bộ. Không duy trì Tổng quan FlowFuse thứ hai.
-- Dashboard điều khiển FlowFuse cũ đã loại bỏ, cùng widget và dependency; website riêng thay thế và vẫn sử dụng CommandTracker, SystemState cùng các node nghiệp vụ.
+- Website sử dụng CommandTracker, SystemState và các node nghiệp vụ của Node-RED.
 
 Điều hướng chính gồm `#overview`, `#control`, `#analytics`, `#system`; không có liên kết tới Dashboard cũ hoặc mục Sắp triển khai. Tổng quan có cảm biến, phòng tương tác, điều khiển nhanh, cảnh báo và hoạt động gần đây; Điều khiển có công tắc, desired/pending/reported, lệnh gần nhất và quy tắc chỉ đọc. Thống kê có chỉ số backend thực sự hỗ trợ, ba biểu đồ cảm biến tách đơn vị, kết quả lệnh, các mốc reported của thiết bị và lịch sử lọc nhóm/thời gian/giới hạn. Hệ thống tách website–backend, broker và ESP32, cùng chất lượng, cảnh báo và sự kiện.
 
@@ -27,9 +26,7 @@ Website chính: `http://localhost:1880/smart-home/`. Chạy `Setup.bat` lần đ
 - Lịch sử phân trang mặc định 10 bản ghi (chọn 10/20/50), trong tập bản ghi API trả về. Lọc nhanh 1 giờ/24 giờ chỉ được đánh dấu sau khi dữ liệu đúng khoảng được tải thành công; lỗi giữ kết quả trước. Khi xem trang cũ, giữ snapshot danh sách; có cập nhật mới thì hiện nút xem mới nhất. Chi tiết sự kiện mở hộp thoại riêng, giữ dữ liệu trong lúc polling, đóng bằng Escape và trả focus. Hệ thống chỉ hiện 5 sự kiện, Xem tất cả mở lịch sử nhóm Hệ thống. Lọc mặc định Sự kiện quan trọng gộp device/command/system; không sửa lịch sử gốc.
 - Các mảng lịch sử không đổi giữ nguyên reference, tránh cập nhật đồ thị/bảng không cần thiết. Không bổ sung timer hoặc polling cho component.
 
-## Điều chỉnh cảm biến từ website
-
-Đã đối chiếu extension Wokwi VS Code 4.1.0 trên máy: các command công khai gồm start/pause/resume/restart/stop, không có command đặt trực tiếp nhiệt độ/độ ẩm/LDR/PIR từ HTTP website. Tài liệu [Automation Scenarios](https://docs.wokwi.com/wokwi-ci/automation-scenarios) có `set-control` qua Wokwi CLI; đây không phải API đã xác minh điều khiển instance VS Code hiện đang mở. Chưa có cầu nối được kiểm thử giữa website và cảm biến của instance đó.
+## Cảm biến
 
 Website không điều chỉnh môi trường; thay giá trị cảm biến trực tiếp trong Wokwi. Xem [hướng dẫn trợ lý](assistant.md).
 
