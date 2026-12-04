@@ -2,6 +2,8 @@
 
 ## Chưa phát hành
 
+- Bổ sung snapshot ứng dụng, lịch sử JSONL phiên bản mới và thống kê theo sự kiện đã đối chiếu; lọc telemetry phiên cũ trước hiển thị, logging và watchdog.
+
 - Đồng bộ session và revision giữa Node-RED và ESP32; đối chiếu ACK, giới hạn lệnh trùng và phục hồi AUTO sau timeout có điều kiện.
 
 - Tách firmware thành module cảm biến, relay, MQTT và điều phối; dùng một cấu hình MQTT cục bộ cho firmware và Node-RED.

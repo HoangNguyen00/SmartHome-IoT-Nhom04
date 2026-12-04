@@ -386,7 +386,7 @@
     "type": "function",
     "z": "1704257105cf8767",
     "name": "Automation + State - Week 08",
-    "func": "// ============================================================\n// SMART HOME - NHOM 04 - WEEK 08\n// Automation + State\n//\n// Existing rules kept:\n//   R1: PIR HIGH && LDR > 2000  -> Light ON\n//   R2: PIR LOW  || LDR <= 2000 -> Light OFF\n//   R3: PIR HIGH && T > 30C     -> AC ON\n//   R4: T <= 26C                -> AC OFF\n//   R5: PIR LOW                 -> Light OFF + AC OFF\n//   Hysteresis: PIR HIGH && 26 < T <= 30 -> keep previous AC state\n//\n// Week 7:\n//   BR1 - Light anti-flapping: desired Light state must remain\n//         stable for LIGHT_STABLE_MS before an AUTO state change.\n//   BR2 - AC cooldown: after AC changes state, AUTO cannot reverse\n//         it again until AC_COOLDOWN_MS has elapsed.\n//\n// Notes:\n// - MANUAL commands bypass BR1/BR2 and are always published.\n// - STATUS feedback remains the final reported device state.\n// - Context is local to this Function node.\n// ============================================================\n\nconst LIGHT_STABLE_MS = 6000;   // 6 seconds ~ 2 telemetry cycles (3s/cycle)\nconst AC_COOLDOWN_MS = 10000;  // 10 seconds\nconst PENDING_TIMEOUT_MS = 10000;  // Timeout khi khong co status xac nhan\nconst TELEMETRY_MAX_GAP_MS = 30000; // Vuot muc nay, BR1 phai dem lai\nconst now = Date.now();\nlet tracker = context.get(\"commandTracker\");\nif (!tracker) {\n    const CommandTracker = global.get(\"CommandTracker\");\n    tracker = new CommandTracker();\n    context.set(\"commandTracker\", tracker);\n}\nfunction syncPending(state) {\n    state.pending = {};\n    for (const device of [\"light\", \"ac\"]) {\n        if (tracker.pending[device]) state.pending[device] = tracker.pending[device].command;\n    }\n}\n\nlet s = context.get(\"automation\") || {\n    light: null,\n    ac: null,\n    reported: {},\n    pending: {},\n    pendingSince: {},\n    pendingTimedOut: {}\n};\n\n// Backward-compatible initialization when old context already exists.\nif (!s.reported || typeof s.reported !== \"object\") s.reported = {};\nif (!s.pending || typeof s.pending !== \"object\") s.pending = {};\nif (!s.pendingSince || typeof s.pendingSince !== \"object\") s.pendingSince = {};\nif (!s.pendingTimedOut || typeof s.pendingTimedOut !== \"object\") s.pendingTimedOut = {};\nif (!Object.prototype.hasOwnProperty.call(s,\"lastValidTelemetryAt\")) s.lastValidTelemetryAt = null;\nif (!Object.prototype.hasOwnProperty.call(s, \"lightCandidate\")) s.lightCandidate = null;\nif (!Object.prototype.hasOwnProperty.call(s, \"lightCandidateSince\")) s.lightCandidateSince = null;\nif (!Object.prototype.hasOwnProperty.call(s, \"lastAcChangeAt\")) s.lastAcChangeAt = 0;\n\nfunction beginSessionSync(expectedSession) {\n    const superseded = [\"light\", \"ac\"].map(d => tracker.pending[d]).filter(Boolean);\n    const request = tracker.beginSync(expectedSession);\n    for (const command of superseded) node.send([null, { payload: {\n        ...command, event: \"command_superseded\", result: \"superseded\", reason: \"connection_lost\"\n    }}]);\n    return request;\n}\nfunction requestSync(expectedSession) {\n    if (expectedSession && tracker.retiredSessions.has(expectedSession)) return null;\n    const last = context.get(\"syncRequestedAt\") || 0;\n    if (tracker.challenge && now - last < 5000 && tracker.expectedSession === (expectedSession || null)) return null;\n    const sync = beginSessionSync(expectedSession || null);\n    flow.set(\"verifiedDeviceSession\", null);\n    flow.set(\"verifiedDeviceRevision\", null);\n    context.set(\"syncRequestedAt\", now);\n    syncPending(s);\n    context.set(\"automation\", s);\n    return [[{ topic: env.get(\"MQTT_COMMAND_TOPIC\"), payload: sync, retain: false }],\n        { payload: { event: \"sync_requested\", sessionId: expectedSession || null,\n          reported: { ...s.reported }, verified: false, pending: { ...s.pending } } }];\n}\n\nif (msg.topic === \"control/mqtt\") {\n    const connected = msg.payload === \"connected\";\n    context.set(\"mqttConnected\", connected);\n    if (!connected) {\n        if (tracker.verified || !tracker.challenge) beginSessionSync();\n        flow.set(\"verifiedDeviceSession\", null);\n        flow.set(\"verifiedDeviceRevision\", null);\n        syncPending(s);\n        context.set(\"automation\", s);\n        return [null, { payload: { event: \"device_unverified\", reported: { ...s.reported },\n            verified: false, pending: { ...s.pending } } }];\n    }\n    context.set(\"syncRequestedAt\", 0);\n    return requestSync(null);\n}\n\nif (msg.topic === \"control/session\") {\n    const session = msg.payload && msg.payload.sessionId;\n    if (typeof session !== \"string\" || !/^[A-Za-z0-9_-]{1,64}$/.test(session) ||\n        tracker.retiredSessions.has(session)) return null;\n    context.set(\"lastSessionTelemetryAt\", now);\n    if (!tracker.verified || tracker.sessionId !== session) return requestSync(session);\n    if (msg.payload.revision > tracker.revision && !tracker.pending.light && !tracker.pending.ac)\n        return requestSync(session);\n    if (msg.payload.revision === tracker.revision) s.lastReportedAt = now;\n    context.set(\"automation\", s);\n    return null;\n}\n\nif (msg.topic === \"control/sync\") {\n    if (context.get(\"mqttConnected\") !== true) return null;\n    const seen = context.get(\"lastSessionTelemetryAt\");\n    if (tracker.verified && Number.isFinite(seen) && now - seen >= TELEMETRY_MAX_GAP_MS) {\n        beginSessionSync();\n        flow.set(\"verifiedDeviceSession\", null);\n        flow.set(\"verifiedDeviceRevision\", null);\n        syncPending(s);\n        context.set(\"automation\", s);\n    }\n    return tracker.verified ? null : requestSync(tracker.expectedSession);\n}\n\n// Khi chuyen AUTO/MANUAL: huy candidate BR1 con do, khong phat command.\n// Nhan truc tiep tin tu node Quản lý chế độ AUTO / MANUAL.\nif (msg.topic === \"control/mode\") {\n    if (![\"AUTO\", \"MANUAL\"].includes(msg.payload)) return null;\n    for (const device of [\"light\", \"ac\"]) {\n        const pending = tracker.pending[device];\n        const timedOut = tracker.lastTimedOut[device];\n        if (msg.payload === \"MANUAL\") {\n            if (pending && pending.source === \"automation\") pending.recoverable = false;\n            if (timedOut && timedOut.source === \"automation\") timedOut.recoverable = false;\n        } else if (!pending && timedOut && timedOut.recoverable === false) {\n            if (s.reported[device]) {\n                s[device] = s.reported[device];\n                tracker.desired[device] = s.reported[device];\n            }\n        }\n    }\n    s.lightCandidate = null;\n    s.lightCandidateSince = null;\n    s.lastValidTelemetryAt = null;\n    context.set(\"automation\", s);\n    return [null, {\n        payload: {\n            event: \"control_mode_changed\",\n            mode: msg.payload,\n            timestamp: new Date(now).toISOString(),\n            desired: { light: s.light, ac: s.ac },\n            reported: { ...s.reported },\n            pending: { ...s.pending }\n        }\n    }];\n}\n\nif (msg.topic === \"control/invalid-telemetry\") {\n    s.lightCandidate = null;\n    s.lightCandidateSince = null;\n    context.set(\"automation\", s);\n    return null;\n}\n\nlet p = msg.payload;\n\nif (typeof p === \"string\") {\n    try {\n        p = JSON.parse(p);\n    } catch (_) {\n        node.warn(\"Invalid JSON\");\n        return null;\n    }\n}\n\nif (!p || typeof p !== \"object\" || Array.isArray(p)) {\n    return null;\n}\n\n// ============================================================\n// A. STATUS FEEDBACK FROM ESP32\n// ============================================================\nif (msg.topic === env.get(\"MQTT_STATUS_TOPIC\")) {\n    const retained = msg.retain === true || msg.retain === \"true\";\n    let event = \"status\";\n    if (p.type === \"snapshot\") {\n        if (!tracker.snapshot(p, retained)) {\n            if (!retained && p.sessionId && p.sessionId !== tracker.sessionId)\n                return requestSync(p.sessionId);\n            return null;\n        }\n        s.lastReportedAt = now;\n        context.set(\"lastSessionTelemetryAt\", now);\n        flow.set(\"verifiedDeviceSession\", tracker.sessionId);\n        flow.set(\"verifiedDeviceRevision\", tracker.revision);\n    } else if (p.type === \"ack\") {\n        const overdue = tracker.pending[p.device];\n        if (overdue && now - overdue.issuedAt >= PENDING_TIMEOUT_MS) {\n            tracker.expire(p.device);\n            if (overdue.recoverable === false && flow.get(\"controlMode\") === \"AUTO\" && s.reported[p.device]) {\n                s[p.device] = s.reported[p.device];\n                tracker.desired[p.device] = s.reported[p.device];\n                if (p.device === \"light\") {\n                    s.lightCandidate = null;\n                    s.lightCandidateSince = null;\n                }\n            }\n            syncPending(s);\n            context.set(\"automation\", s);\n            node.send([null, { payload: {\n                ...overdue, result: \"timeout\",\n                event: \"pending_timeout\", device: overdue.device, command: overdue.command,\n                commandId: overdue.commandId, waitedSeconds: PENDING_TIMEOUT_MS / 1000,\n                timestamp: new Date(now).toISOString(),\n                desired: { light: s.light, ac: s.ac }, reported: { ...s.reported },\n                pending: { ...s.pending }\n            }}]);\n        }\n        if (!tracker.acknowledge(p, retained)) return null;\n        const last = tracker.events[tracker.events.length - 1];\n        event = last.type === \"late_ack\" ? \"pending_recovered\" : last.type;\n        if (p.revision >= tracker.revision) s.lastReportedAt = now;\n        flow.set(\"verifiedDeviceRevision\", tracker.revision);\n    } else return null;\n    syncPending(s);\n    s.reported = { ...tracker.reported };\n    for (const d of [\"light\", \"ac\"]) {\n        if (!s.pending[d] && !tracker.lastTimedOut[d] && s.reported[d]) {\n            s[d] = s.reported[d];\n            tracker.desired[d] = s.reported[d];\n        }\n    }\n    context.set(\"automation\", s);\n    return [null, { payload: {\n        event, retained, device: p.device, command: p.command,\n        confirmedState: p.command, commandId: p.commandId,\n        ...(p.type === \"ack\" ? tracker.events[tracker.events.length - 1] : {}),\n        event, verified: tracker.verified, sessionId: tracker.sessionId,\n        result: p.type === \"ack\" ?\n            (event === \"pending_recovered\" ? \"late_ack\" : event === \"command_rejected\" ? \"rejected\" : \"confirmed\") : undefined,\n        reported: { ...s.reported }, pending: { ...s.pending },\n        desired: { light: s.light, ac: s.ac }\n    }}];\n}\n\nconst before = { light: s.light, ac: s.ac };\nlet target = {};\nlet reasons = {};\nlet source;\n\n// ============================================================\n// B. MANUAL COMMAND\n// ============================================================\nif (\n    msg.topic === \"control/manual\" &&\n    [\"light\", \"ac\"].includes(p.device) &&\n    [\"ON\", \"OFF\"].includes(p.command)\n) {\n    source = \"manual\";\n    const lastSeen = context.get(\"lastSessionTelemetryAt\");\n    if (tracker.verified && Number.isFinite(lastSeen) && now - lastSeen >= TELEMETRY_MAX_GAP_MS) {\n        beginSessionSync();\n        flow.set(\"verifiedDeviceSession\", null);\n        flow.set(\"verifiedDeviceRevision\", null);\n        syncPending(s);\n        context.set(\"automation\", s);\n    }\n    target[p.device] = p.command;\n    reasons[p.device] = \"MANUAL: direct user command\";\n\n} else {\n    // ========================================================\n    // C. AUTO TELEMETRY\n    // ========================================================\n    if (msg.topic !== env.get(\"MQTT_TELEMETRY_TOPIC\")) return null;\n    source = \"automation\";\n\n    // Do not make an AUTO decision from an old retained sample.\n    if (msg.retain === true) return null;\n\n    if (\n        typeof p.temperature !== \"number\" ||\n        !Number.isFinite(p.temperature) ||\n        typeof p.humidity !== \"number\" ||\n        !Number.isFinite(p.humidity) ||\n        p.humidity < 0 ||\n        p.humidity > 100 ||\n        typeof p.ldr !== \"number\" ||\n        !Number.isInteger(p.ldr) ||\n        p.ldr < 0 ||\n        p.ldr > 4095 ||\n        ![\"HIGH\", \"LOW\"].includes(p.pir)\n    ) {\n        // Mau loi khong duoc tinh la thoi gian on dinh BR1.\n        s.lightCandidate = null;\n        s.lightCandidateSince = null;\n        context.set(\"automation\", s);\n        node.warn(\"Telemetry không hợp lệ: temperature, humidity, ldr hoặc pir\");\n        return null;\n    }\n\n    // Neu mat/tre telemetry qua nguong, bat dau lai candidate BR1.\n    const previousSampleAt = s.lastValidTelemetryAt;\n    if (Number.isFinite(previousSampleAt) &&\n        now - previousSampleAt >= TELEMETRY_MAX_GAP_MS) {\n        s.lightCandidate = null;\n        s.lightCandidateSince = null;\n    }\n    s.lastValidTelemetryAt = now;\n\n    // ========================================================\n    // BR1 - LIGHT ANTI-FLAPPING\n    // ========================================================\n    const desiredLight =\n        p.pir === \"HIGH\" && p.ldr > 2000\n            ? \"ON\"\n            : \"OFF\";\n\n    const baseLightReason =\n        p.pir === \"LOW\"\n            ? \"R5: PIR LOW\"\n            : p.ldr > 2000\n                ? \"R1: occupied and dark\"\n                : \"R2: bright\";\n\n    // No state transition required -> clear candidate timer.\n    if (desiredLight === s.light) {\n        s.lightCandidate = null;\n        s.lightCandidateSince = null;\n\n        target.light = s.light;\n        reasons.light = `${baseLightReason} | BR1: state already stable`;\n\n    } else {\n        // A new desired state appeared -> start/restart stability timer.\n        if (s.lightCandidate !== desiredLight) {\n            s.lightCandidate = desiredLight;\n            s.lightCandidateSince = now;\n\n            // Keep the current state while waiting.\n            target.light = s.light;\n            reasons.light =\n                `${baseLightReason} | BR1: candidate ${desiredLight}, waiting ${LIGHT_STABLE_MS / 1000}s`;\n\n        } else {\n            const stableMs = now - (s.lightCandidateSince || now);\n\n            if (stableMs >= LIGHT_STABLE_MS) {\n                target.light = desiredLight;\n                reasons.light =\n                    `${baseLightReason} | BR1: stable ${Math.round(stableMs / 1000)}s -> accept ${desiredLight}`;\n\n                s.lightCandidate = null;\n                s.lightCandidateSince = null;\n            } else {\n                target.light = s.light;\n                reasons.light =\n                    `${baseLightReason} | BR1: waiting ${Math.ceil((LIGHT_STABLE_MS - stableMs) / 1000)}s`;\n            }\n        }\n    }\n\n    // ========================================================\n    // BASE AC RULE + HYSTERESIS\n    // ========================================================\n    let desiredAc;\n    let baseAcReason;\n\n    if (p.pir === \"LOW\") {\n        desiredAc = \"OFF\";\n        baseAcReason = \"R5: PIR LOW\";\n    } else if (p.temperature > 30) {\n        desiredAc = \"ON\";\n        baseAcReason = \"R3: T > 30\";\n    } else if (p.temperature <= 26) {\n        desiredAc = \"OFF\";\n        baseAcReason = \"R4: T <= 26\";\n    } else {\n        // Hysteresis band: keep current desired state.\n        desiredAc = s.ac || \"OFF\";\n        baseAcReason = s.ac\n            ? \"Hysteresis: 26 < T <= 30, keep state\"\n            : \"Hysteresis init: AC OFF\";\n    }\n\n    // ========================================================\n    // BR2 - AC COOLDOWN\n    // ========================================================\n    if (s.ac && desiredAc !== s.ac) {\n        const elapsed = now - (s.lastAcChangeAt || 0);\n\n        if (s.lastAcChangeAt && elapsed < AC_COOLDOWN_MS) {\n            target.ac = s.ac;\n            reasons.ac =\n                `${baseAcReason} | BR2: cooldown, wait ${Math.ceil((AC_COOLDOWN_MS - elapsed) / 1000)}s`;\n        } else {\n            target.ac = desiredAc;\n            reasons.ac =\n                `${baseAcReason} | BR2: cooldown passed`;\n        }\n    } else {\n        target.ac = desiredAc;\n        reasons.ac =\n            `${baseAcReason} | BR2: no reverse transition`;\n    }\n}\n\n// ============================================================\n// D. CREATE MQTT COMMAND(S)\n// ============================================================\nconst commands = [];\n\nfor (const d of [\"light\", \"ac\"]) {\n    if (!target[d]) continue;\n\n    // Preserve current system behavior:\n    // MANUAL always publishes, even if command equals saved desired state.\n    const shouldSend = source === \"manual\" || target[d] !== s[d];\n    let recovery = null;\n    const previous = tracker.pending[d] || tracker.lastTimedOut[d];\n    if (!shouldSend && source === \"automation\" && tracker.lastTimedOut[d]) {\n        const lightRule = p.pir === \"HIGH\" && p.ldr > 2000 ? \"ON\" : \"OFF\";\n        const acRule = p.pir === \"LOW\" || p.temperature <= 26 ? \"OFF\" :\n            p.temperature > 30 ? \"ON\" : s.ac;\n        const ruleTarget = d === \"light\" ? lightRule : acRule;\n        if (ruleTarget === target[d] && (d !== \"light\" || !s.lightCandidate)) {\n            recovery = tracker.recoverAuto(d, target[d], {\n                mode: flow.get(\"controlMode\") || \"AUTO\", telemetryAt: now, reportedAt: s.lastReportedAt\n            });\n        }\n    }\n    if (!shouldSend && !recovery) continue;\n    const previousDesired = s[d];\n    const payload = recovery || tracker.issue(d, target[d], source);\n    if (!payload) {\n        if (source === \"manual\" && !tracker.verified)\n            node.send([null, { payload: { ...tracker.events[tracker.events.length - 1],\n                event: \"command_rejected\", result: \"rejected\", reason: \"device_unverified\",\n                device: d, command: target[d], source } }]);\n        continue;\n    }\n    if (previous) node.send([null, { payload: { ...previous,\n        event: \"command_superseded\", result: \"superseded\" } }]);\n    commands.push({ topic: env.get(\"MQTT_COMMAND_TOPIC\"), payload, retain: false });\n    s[d] = target[d];\n    syncPending(s);\n    const commandId = payload.commandId;\n    setTimeout(() => {\n        const current = context.get(\"automation\");\n        const pending = tracker.pending[d];\n        if (!current || !pending || pending.commandId !== commandId) return;\n        tracker.expire(d);\n        if (tracker.pending[d]) return;\n        if (pending.recoverable === false && flow.get(\"controlMode\") === \"AUTO\" && current.reported[d]) {\n            current[d] = current.reported[d];\n            tracker.desired[d] = current.reported[d];\n            if (d === \"light\") {\n                current.lightCandidate = null;\n                current.lightCandidateSince = null;\n            }\n        }\n        syncPending(current);\n        context.set(\"automation\", current);\n        node.send([null, { payload: {\n            ...pending, result: \"timeout\",\n            event: \"pending_timeout\", device: d, command: payload.command,\n            commandId, waitedSeconds: PENDING_TIMEOUT_MS / 1000,\n            timestamp: new Date().toISOString(),\n            desired: { light: current.light, ac: current.ac },\n            reported: { ...current.reported }, pending: { ...current.pending }\n        }}]);\n    }, PENDING_TIMEOUT_MS);\n\n    // BR2 timer starts only when AC desired state actually changes.\n    // Re-sending the same MANUAL command does not restart cooldown.\n    if (d === \"ac\" && previousDesired !== target[d]) {\n        s.lastAcChangeAt = now;\n    }\n\n    // A manual Light command becomes the new desired state immediately;\n    // clear any old AUTO candidate timer.\n    if (source === \"manual\" && d === \"light\") {\n        s.lightCandidate = null;\n        s.lightCandidateSince = null;\n    }\n}\n\ncontext.set(\"automation\", s);\n\nnode.status({\n    fill: \"green\",\n    shape: \"dot\",\n    text:\n        `L ${s.light || \"?\"} / AC ${s.ac || \"?\"}` +\n        (s.lightCandidate ? ` | BR1→${s.lightCandidate}` : \"\")\n});\n\n// ============================================================\n// E. OUTPUT 1 = COMMAND, OUTPUT 2 = DECISION / DEBUG / LOGGING\n// ============================================================\nreturn [\n    commands.length ? commands : null,\n    {\n        payload: {\n            source,\n            input: p,\n            before,\n            target,\n            reasons,\n            commands: commands.map(c => c.payload),\n\n            desired: {\n                light: s.light,\n                ac: s.ac\n            },\n\n            reported: s.reported,\n            pending: s.pending,\n\n            week08State: {\n                lightStableMs: LIGHT_STABLE_MS,\n                lightCandidate: s.lightCandidate,\n                lightCandidateSince: s.lightCandidateSince,\n                acCooldownMs: AC_COOLDOWN_MS,\n                lastAcChangeAt: s.lastAcChangeAt,\n                lastValidTelemetryAt: s.lastValidTelemetryAt,\n                telemetryMaxGapMs: TELEMETRY_MAX_GAP_MS,\n                pendingTimeoutMs: PENDING_TIMEOUT_MS\n            }\n        }\n    }\n];\n",
+    "func": "// ============================================================\n// SMART HOME - NHOM 04 - WEEK 08\n// Automation + State\n//\n// Existing rules kept:\n//   R1: PIR HIGH && LDR > 2000  -> Light ON\n//   R2: PIR LOW  || LDR <= 2000 -> Light OFF\n//   R3: PIR HIGH && T > 30C     -> AC ON\n//   R4: T <= 26C                -> AC OFF\n//   R5: PIR LOW                 -> Light OFF + AC OFF\n//   Hysteresis: PIR HIGH && 26 < T <= 30 -> keep previous AC state\n//\n// Week 7:\n//   BR1 - Light anti-flapping: desired Light state must remain\n//         stable for LIGHT_STABLE_MS before an AUTO state change.\n//   BR2 - AC cooldown: after AC changes state, AUTO cannot reverse\n//         it again until AC_COOLDOWN_MS has elapsed.\n//\n// Notes:\n// - MANUAL commands bypass BR1/BR2 and are always published.\n// - STATUS feedback remains the final reported device state.\n// - Context is local to this Function node.\n// ============================================================\n\nconst LIGHT_STABLE_MS = 6000;   // 6 seconds ~ 2 telemetry cycles (3s/cycle)\nconst AC_COOLDOWN_MS = 10000;  // 10 seconds\nconst PENDING_TIMEOUT_MS = 10000;  // Timeout khi khong co status xac nhan\nconst TELEMETRY_MAX_GAP_MS = 30000; // Vuot muc nay, BR1 phai dem lai\nconst now = Date.now();\nlet tracker = context.get(\"commandTracker\");\nif (!tracker) {\n    const CommandTracker = global.get(\"CommandTracker\");\n    tracker = new CommandTracker();\n    context.set(\"commandTracker\", tracker);\n}\nfunction syncPending(state) {\n    state.pending = {};\n    for (const device of [\"light\", \"ac\"]) {\n        if (tracker.pending[device]) state.pending[device] = tracker.pending[device].command;\n    }\n}\n\nlet s = context.get(\"automation\") || {\n    light: null,\n    ac: null,\n    reported: {},\n    pending: {},\n    pendingSince: {},\n    pendingTimedOut: {}\n};\n\n// Backward-compatible initialization when old context already exists.\nif (!s.reported || typeof s.reported !== \"object\") s.reported = {};\nif (!s.pending || typeof s.pending !== \"object\") s.pending = {};\nif (!s.pendingSince || typeof s.pendingSince !== \"object\") s.pendingSince = {};\nif (!s.pendingTimedOut || typeof s.pendingTimedOut !== \"object\") s.pendingTimedOut = {};\nif (!Object.prototype.hasOwnProperty.call(s,\"lastValidTelemetryAt\")) s.lastValidTelemetryAt = null;\nif (!Object.prototype.hasOwnProperty.call(s, \"lightCandidate\")) s.lightCandidate = null;\nif (!Object.prototype.hasOwnProperty.call(s, \"lightCandidateSince\")) s.lightCandidateSince = null;\nif (!Object.prototype.hasOwnProperty.call(s, \"lastAcChangeAt\")) s.lastAcChangeAt = 0;\n\nfunction beginSessionSync(expectedSession) {\n    const superseded = [\"light\", \"ac\"].map(d => tracker.pending[d]).filter(Boolean);\n    const request = tracker.beginSync(expectedSession);\n    for (const command of superseded) node.send([null, { payload: {\n        ...command, event: \"command_superseded\", result: \"superseded\", reason: \"connection_lost\"\n    }}]);\n    return request;\n}\nfunction requestSync(expectedSession) {\n    if (expectedSession && tracker.retiredSessions.has(expectedSession)) return null;\n    const last = context.get(\"syncRequestedAt\") || 0;\n    if (tracker.challenge && now - last < 5000 && tracker.expectedSession === (expectedSession || null)) return null;\n    const sync = beginSessionSync(expectedSession || null);\n    flow.set(\"verifiedDeviceSession\", null);\n    flow.set(\"verifiedDeviceRevision\", null);\n    context.set(\"syncRequestedAt\", now);\n    syncPending(s);\n    context.set(\"automation\", s);\n    return [[{ topic: env.get(\"MQTT_COMMAND_TOPIC\"), payload: sync, retain: false }],\n        { payload: { event: \"sync_requested\", sessionId: expectedSession || null,\n          reported: { ...s.reported }, verified: false, pending: { ...s.pending } } }];\n}\n\nif (msg.topic === \"control/mqtt\") {\n    const connected = msg.payload === \"connected\";\n    context.set(\"mqttConnected\", connected);\n    if (!connected) {\n        if (tracker.verified || !tracker.challenge) beginSessionSync();\n        flow.set(\"verifiedDeviceSession\", null);\n        flow.set(\"verifiedDeviceRevision\", null);\n        syncPending(s);\n        context.set(\"automation\", s);\n        return [null, { payload: { event: \"device_unverified\", reported: { ...s.reported },\n            verified: false, pending: { ...s.pending } } }];\n    }\n    context.set(\"syncRequestedAt\", 0);\n    return requestSync(null);\n}\n\nif (msg.topic === \"control/session\") {\n    const session = msg.payload && msg.payload.sessionId;\n    if (typeof session !== \"string\" || !/^[A-Za-z0-9_-]{1,64}$/.test(session) ||\n        tracker.retiredSessions.has(session)) return null;\n    context.set(\"lastSessionTelemetryAt\", now);\n    if (!tracker.verified || tracker.sessionId !== session) return requestSync(session);\n    if (msg.payload.revision > tracker.revision && !tracker.pending.light && !tracker.pending.ac)\n        return requestSync(session);\n    if (msg.payload.revision === tracker.revision) s.lastReportedAt = now;\n    context.set(\"automation\", s);\n    return null;\n}\n\nif (msg.topic === \"control/sync\") {\n    if (context.get(\"mqttConnected\") !== true) return null;\n    const seen = context.get(\"lastSessionTelemetryAt\");\n    if (tracker.verified && Number.isFinite(seen) && now - seen >= TELEMETRY_MAX_GAP_MS) {\n        beginSessionSync();\n        flow.set(\"verifiedDeviceSession\", null);\n        flow.set(\"verifiedDeviceRevision\", null);\n        syncPending(s);\n        context.set(\"automation\", s);\n    }\n    return tracker.verified ? null : requestSync(tracker.expectedSession);\n}\n\n// Khi chuyen AUTO/MANUAL: huy candidate BR1 con do, khong phat command.\n// Nhan truc tiep tin tu node Quản lý chế độ AUTO / MANUAL.\nif (msg.topic === \"control/mode\") {\n    if (![\"AUTO\", \"MANUAL\"].includes(msg.payload)) return null;\n    for (const device of [\"light\", \"ac\"]) {\n        const pending = tracker.pending[device];\n        const timedOut = tracker.lastTimedOut[device];\n        if (msg.payload === \"AUTO\" && pending && pending.source === \"manual\") pending.recoverable = false;\n        if (msg.payload === \"AUTO\" && timedOut && timedOut.source === \"manual\") timedOut.recoverable = false;\n        if (msg.payload === \"MANUAL\") {\n            if (pending && pending.source === \"automation\") pending.recoverable = false;\n            if (timedOut && timedOut.source === \"automation\") timedOut.recoverable = false;\n        } else if (!pending && timedOut && timedOut.recoverable === false) {\n            if (s.reported[device]) {\n                s[device] = s.reported[device];\n                tracker.desired[device] = s.reported[device];\n            }\n        }\n    }\n    s.lightCandidate = null;\n    s.lightCandidateSince = null;\n    s.lastValidTelemetryAt = null;\n    context.set(\"automation\", s);\n    return [null, {\n        payload: {\n            event: \"control_mode_changed\",\n            mode: msg.payload,\n            timestamp: new Date(now).toISOString(),\n            desired: { light: s.light, ac: s.ac },\n            reported: { ...s.reported },\n            pending: { ...s.pending }\n        }\n    }];\n}\n\nif (msg.topic === \"control/invalid-telemetry\") {\n    s.lightCandidate = null;\n    s.lightCandidateSince = null;\n    context.set(\"automation\", s);\n    return null;\n}\n\nlet p = msg.payload;\n\nif (typeof p === \"string\") {\n    try {\n        p = JSON.parse(p);\n    } catch (_) {\n        node.warn(\"Invalid JSON\");\n        return null;\n    }\n}\n\nif (!p || typeof p !== \"object\" || Array.isArray(p)) {\n    return null;\n}\n\n// ============================================================\n// A. STATUS FEEDBACK FROM ESP32\n// ============================================================\nif (msg.topic === env.get(\"MQTT_STATUS_TOPIC\")) {\n    const retained = msg.retain === true || msg.retain === \"true\";\n    let event = \"status\";\n    if (p.type === \"snapshot\") {\n        if (!tracker.snapshot(p, retained)) {\n            if (!retained && p.sessionId && p.sessionId !== tracker.sessionId)\n                return requestSync(p.sessionId);\n            return null;\n        }\n        s.lastReportedAt = now;\n        context.set(\"lastSessionTelemetryAt\", now);\n        flow.set(\"retiredDeviceSessions\", Array.from(tracker.retiredSessions));\n        flow.set(\"verifiedDeviceSession\", tracker.sessionId);\n        flow.set(\"verifiedDeviceRevision\", tracker.revision);\n    } else if (p.type === \"ack\") {\n        const overdue = tracker.pending[p.device];\n        if (overdue && now - overdue.issuedAt >= PENDING_TIMEOUT_MS) {\n            tracker.expire(p.device);\n            if (overdue.recoverable === false && flow.get(\"controlMode\") === \"AUTO\" && s.reported[p.device]) {\n                s[p.device] = s.reported[p.device];\n                tracker.desired[p.device] = s.reported[p.device];\n                if (p.device === \"light\") {\n                    s.lightCandidate = null;\n                    s.lightCandidateSince = null;\n                }\n            }\n            syncPending(s);\n            context.set(\"automation\", s);\n            node.send([null, { payload: {\n                ...overdue, result: \"timeout\",\n                event: \"pending_timeout\", device: overdue.device, command: overdue.command,\n                commandId: overdue.commandId, waitedSeconds: PENDING_TIMEOUT_MS / 1000,\n                timestamp: new Date(now).toISOString(),\n                desired: { light: s.light, ac: s.ac }, reported: { ...s.reported },\n                pending: { ...s.pending }\n            }}]);\n        }\n        if (!tracker.acknowledge(p, retained)) return null;\n        const last = tracker.events[tracker.events.length - 1];\n        event = last.type === \"late_ack\" ? \"pending_recovered\" : last.type;\n        if (p.revision >= tracker.revision) s.lastReportedAt = now;\n        flow.set(\"verifiedDeviceRevision\", tracker.revision);\n    } else return null;\n    syncPending(s);\n    s.reported = { ...tracker.reported };\n    for (const d of [\"light\", \"ac\"]) {\n        if (!s.pending[d] && !tracker.lastTimedOut[d] && s.reported[d]) {\n            s[d] = s.reported[d];\n            tracker.desired[d] = s.reported[d];\n        }\n    }\n    context.set(\"automation\", s);\n    return [null, { payload: {\n        event, retained, device: p.device, command: p.command,\n        confirmedState: p.command, commandId: p.commandId,\n        ...(p.type === \"ack\" ? tracker.events[tracker.events.length - 1] : {}),\n        event, verified: tracker.verified, sessionId: tracker.sessionId, reportedRevision: tracker.revision,\n        result: p.type === \"ack\" ?\n            (event === \"pending_recovered\" ? \"late_ack\" : event === \"command_rejected\" ? \"rejected\" : \"confirmed\") : undefined,\n        reported: { ...s.reported }, pending: { ...s.pending },\n        desired: { light: s.light, ac: s.ac }\n    }}];\n}\n\nconst before = { light: s.light, ac: s.ac };\nlet target = {};\nlet reasons = {};\nlet source;\n\n// ============================================================\n// B. MANUAL COMMAND\n// ============================================================\nif (\n    msg.topic === \"control/manual\" &&\n    [\"light\", \"ac\"].includes(p.device) &&\n    [\"ON\", \"OFF\"].includes(p.command)\n) {\n    source = \"manual\";\n    const lastSeen = context.get(\"lastSessionTelemetryAt\");\n    if (tracker.verified && Number.isFinite(lastSeen) && now - lastSeen >= TELEMETRY_MAX_GAP_MS) {\n        beginSessionSync();\n        flow.set(\"verifiedDeviceSession\", null);\n        flow.set(\"verifiedDeviceRevision\", null);\n        syncPending(s);\n        context.set(\"automation\", s);\n    }\n    target[p.device] = p.command;\n    reasons[p.device] = \"MANUAL: direct user command\";\n\n} else {\n    // ========================================================\n    // C. AUTO TELEMETRY\n    // ========================================================\n    if (msg.topic !== env.get(\"MQTT_TELEMETRY_TOPIC\")) return null;\n    source = \"automation\";\n\n    // Do not make an AUTO decision from an old retained sample.\n    if (msg.retain === true) return null;\n\n    if (\n        typeof p.temperature !== \"number\" ||\n        !Number.isFinite(p.temperature) ||\n        typeof p.humidity !== \"number\" ||\n        !Number.isFinite(p.humidity) ||\n        p.humidity < 0 ||\n        p.humidity > 100 ||\n        typeof p.ldr !== \"number\" ||\n        !Number.isInteger(p.ldr) ||\n        p.ldr < 0 ||\n        p.ldr > 4095 ||\n        ![\"HIGH\", \"LOW\"].includes(p.pir)\n    ) {\n        // Mau loi khong duoc tinh la thoi gian on dinh BR1.\n        s.lightCandidate = null;\n        s.lightCandidateSince = null;\n        context.set(\"automation\", s);\n        node.warn(\"Telemetry không hợp lệ: temperature, humidity, ldr hoặc pir\");\n        return null;\n    }\n\n    // Neu mat/tre telemetry qua nguong, bat dau lai candidate BR1.\n    const previousSampleAt = s.lastValidTelemetryAt;\n    if (Number.isFinite(previousSampleAt) &&\n        now - previousSampleAt >= TELEMETRY_MAX_GAP_MS) {\n        s.lightCandidate = null;\n        s.lightCandidateSince = null;\n    }\n    s.lastValidTelemetryAt = now;\n\n    // ========================================================\n    // BR1 - LIGHT ANTI-FLAPPING\n    // ========================================================\n    const desiredLight =\n        p.pir === \"HIGH\" && p.ldr > 2000\n            ? \"ON\"\n            : \"OFF\";\n\n    const baseLightReason =\n        p.pir === \"LOW\"\n            ? \"R5: PIR LOW\"\n            : p.ldr > 2000\n                ? \"R1: occupied and dark\"\n                : \"R2: bright\";\n\n    // No state transition required -> clear candidate timer.\n    if (desiredLight === s.light) {\n        s.lightCandidate = null;\n        s.lightCandidateSince = null;\n\n        target.light = s.light;\n        reasons.light = `${baseLightReason} | BR1: state already stable`;\n\n    } else {\n        // A new desired state appeared -> start/restart stability timer.\n        if (s.lightCandidate !== desiredLight) {\n            s.lightCandidate = desiredLight;\n            s.lightCandidateSince = now;\n\n            // Keep the current state while waiting.\n            target.light = s.light;\n            reasons.light =\n                `${baseLightReason} | BR1: candidate ${desiredLight}, waiting ${LIGHT_STABLE_MS / 1000}s`;\n\n        } else {\n            const stableMs = now - (s.lightCandidateSince || now);\n\n            if (stableMs >= LIGHT_STABLE_MS) {\n                target.light = desiredLight;\n                reasons.light =\n                    `${baseLightReason} | BR1: stable ${Math.round(stableMs / 1000)}s -> accept ${desiredLight}`;\n\n                s.lightCandidate = null;\n                s.lightCandidateSince = null;\n            } else {\n                target.light = s.light;\n                reasons.light =\n                    `${baseLightReason} | BR1: waiting ${Math.ceil((LIGHT_STABLE_MS - stableMs) / 1000)}s`;\n            }\n        }\n    }\n\n    // ========================================================\n    // BASE AC RULE + HYSTERESIS\n    // ========================================================\n    let desiredAc;\n    let baseAcReason;\n\n    if (p.pir === \"LOW\") {\n        desiredAc = \"OFF\";\n        baseAcReason = \"R5: PIR LOW\";\n    } else if (p.temperature > 30) {\n        desiredAc = \"ON\";\n        baseAcReason = \"R3: T > 30\";\n    } else if (p.temperature <= 26) {\n        desiredAc = \"OFF\";\n        baseAcReason = \"R4: T <= 26\";\n    } else {\n        // Hysteresis band: keep current desired state.\n        desiredAc = s.ac || \"OFF\";\n        baseAcReason = s.ac\n            ? \"Hysteresis: 26 < T <= 30, keep state\"\n            : \"Hysteresis init: AC OFF\";\n    }\n\n    // ========================================================\n    // BR2 - AC COOLDOWN\n    // ========================================================\n    if (s.ac && desiredAc !== s.ac) {\n        const elapsed = now - (s.lastAcChangeAt || 0);\n\n        if (s.lastAcChangeAt && elapsed < AC_COOLDOWN_MS) {\n            target.ac = s.ac;\n            reasons.ac =\n                `${baseAcReason} | BR2: cooldown, wait ${Math.ceil((AC_COOLDOWN_MS - elapsed) / 1000)}s`;\n        } else {\n            target.ac = desiredAc;\n            reasons.ac =\n                `${baseAcReason} | BR2: cooldown passed`;\n        }\n    } else {\n        target.ac = desiredAc;\n        reasons.ac =\n            `${baseAcReason} | BR2: no reverse transition`;\n    }\n}\n\n// ============================================================\n// D. CREATE MQTT COMMAND(S)\n// ============================================================\nconst commands = [];\n\nfor (const d of [\"light\", \"ac\"]) {\n    if (!target[d]) continue;\n\n    // Preserve current system behavior:\n    // MANUAL always publishes, even if command equals saved desired state.\n    const shouldSend = source === \"manual\" || target[d] !== s[d];\n    let recovery = null;\n    const previous = tracker.pending[d] || tracker.lastTimedOut[d];\n    if (!shouldSend && source === \"automation\" && tracker.lastTimedOut[d]) {\n        const lightRule = p.pir === \"HIGH\" && p.ldr > 2000 ? \"ON\" : \"OFF\";\n        const acRule = p.pir === \"LOW\" || p.temperature <= 26 ? \"OFF\" :\n            p.temperature > 30 ? \"ON\" : s.ac;\n        const ruleTarget = d === \"light\" ? lightRule : acRule;\n        if (ruleTarget === target[d] && (d !== \"light\" || !s.lightCandidate)) {\n            recovery = tracker.recoverAuto(d, target[d], {\n                mode: flow.get(\"controlMode\") || \"AUTO\", telemetryAt: now, reportedAt: s.lastReportedAt\n            });\n        }\n    }\n    if (!shouldSend && !recovery) continue;\n    const previousDesired = s[d];\n    const payload = recovery || tracker.issue(d, target[d], source);\n    if (!payload) {\n        if (source === \"manual\" && !tracker.verified)\n            node.send([null, { payload: { ...tracker.events[tracker.events.length - 1],\n                event: \"command_rejected\", result: \"rejected\", reason: \"device_unverified\",\n                device: d, command: target[d], source } }]);\n        continue;\n    }\n    if (previous) node.send([null, { payload: { ...previous,\n        event: \"command_superseded\", result: \"superseded\" } }]);\n    commands.push({ topic: env.get(\"MQTT_COMMAND_TOPIC\"), payload, retain: false });\n    s[d] = target[d];\n    syncPending(s);\n    node.send([null, { payload: { ...tracker.pending[d], event: \"command_created\",\n        recovery: Boolean(recovery), desired: { light: s.light, ac: s.ac },\n        reported: { ...s.reported }, pending: { ...s.pending } } }]);\n    const commandId = payload.commandId;\n    setTimeout(() => {\n        const current = context.get(\"automation\");\n        const pending = tracker.pending[d];\n        if (!current || !pending || pending.commandId !== commandId) return;\n        tracker.expire(d);\n        if (tracker.pending[d]) return;\n        if (pending.recoverable === false && flow.get(\"controlMode\") === \"AUTO\" && current.reported[d]) {\n            current[d] = current.reported[d];\n            tracker.desired[d] = current.reported[d];\n            if (d === \"light\") {\n                current.lightCandidate = null;\n                current.lightCandidateSince = null;\n            }\n        }\n        syncPending(current);\n        context.set(\"automation\", current);\n        node.send([null, { payload: {\n            ...pending, result: \"timeout\",\n            event: \"pending_timeout\", device: d, command: payload.command,\n            commandId, waitedSeconds: PENDING_TIMEOUT_MS / 1000,\n            timestamp: new Date().toISOString(),\n            desired: { light: current.light, ac: current.ac },\n            reported: { ...current.reported }, pending: { ...current.pending }\n        }}]);\n    }, PENDING_TIMEOUT_MS);\n\n    // BR2 timer starts only when AC desired state actually changes.\n    // Re-sending the same MANUAL command does not restart cooldown.\n    if (d === \"ac\" && previousDesired !== target[d]) {\n        s.lastAcChangeAt = now;\n    }\n\n    // A manual Light command becomes the new desired state immediately;\n    // clear any old AUTO candidate timer.\n    if (source === \"manual\" && d === \"light\") {\n        s.lightCandidate = null;\n        s.lightCandidateSince = null;\n    }\n}\n\ncontext.set(\"automation\", s);\n\nnode.status({\n    fill: \"green\",\n    shape: \"dot\",\n    text:\n        `L ${s.light || \"?\"} / AC ${s.ac || \"?\"}` +\n        (s.lightCandidate ? ` | BR1→${s.lightCandidate}` : \"\")\n});\n\n// ============================================================\n// E. OUTPUT 1 = COMMAND, OUTPUT 2 = DECISION / DEBUG / LOGGING\n// ============================================================\nreturn [\n    commands.length ? commands : null,\n    {\n        payload: {\n            source,\n            input: p,\n            before,\n            target,\n            reasons,\n            commands: commands.map(c => c.payload),\n\n            desired: {\n                light: s.light,\n                ac: s.ac\n            },\n\n            reported: s.reported,\n            pending: s.pending,\n\n            week08State: {\n                lightStableMs: LIGHT_STABLE_MS,\n                lightCandidate: s.lightCandidate,\n                lightCandidateSince: s.lightCandidateSince,\n                acCooldownMs: AC_COOLDOWN_MS,\n                lastAcChangeAt: s.lastAcChangeAt,\n                lastValidTelemetryAt: s.lastValidTelemetryAt,\n                telemetryMaxGapMs: TELEMETRY_MAX_GAP_MS,\n                pendingTimeoutMs: PENDING_TIMEOUT_MS\n            }\n        }\n    }\n];\n",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -404,7 +404,8 @@
         "6aa702f79f28101e",
         "0a30cb85e38aa805",
         "08a1000000000004",
-        "0200000000000003"
+        "0200000000000003",
+        "02d0000000000002"
       ]
     ]
   },
@@ -1333,7 +1334,8 @@
     "wires": [
       [
         "658a49b035514017",
-        "df4967e50a3a6a60"
+        "df4967e50a3a6a60",
+        "02d0000000000002"
       ],
       [
         "df0d60a617943a88"
@@ -1553,7 +1555,7 @@
     "type": "function",
     "z": "1704257105cf8767",
     "name": "Giám sát timeout telemetry",
-    "func": "const now = Date.now();\n\nfunction formatTime(ms) {\n    return new Date(ms).toLocaleString(\"vi-VN\", {\n        timeZone: \"Asia/Ho_Chi_Minh\",\n        hour12: false\n    });\n}\n\n// 1. Watchdog thông báo mất telemetry sau 30 giây\nif (msg.payload === \"Mất telemetry\") {\n    if (context.get(\"telemetryLost\") === true) {\n        return null;\n    }\n\n    context.set(\"telemetryLost\", true);\n\n    const lastTime = context.get(\"lastTelemetryAt\");\n\n    msg.payload =\n        `${formatTime(now)} | ⚠ Mất telemetry: ` +\n        (lastTime ? \"không nhận dữ liệu trong 30 giây\" : \"chưa nhận dữ liệu đầu tiên trong 30 giây\") +\n        (lastTime\n            ? ` | Mẫu cuối: ${formatTime(lastTime)}`\n            : \"\");\n\n    return msg;\n}\n\n// 2. Ghi nhận telemetry mới từ MQTT\nif (msg.topic !== env.get(\"MQTT_TELEMETRY_TOPIC\")) {\n    return null;\n}\n\ncontext.set(\"lastTelemetryAt\", now);\n\n// 3. Nếu trước đó bị mất telemetry, thông báo phục hồi\nif (context.get(\"telemetryLost\") === true) {\n    context.set(\"telemetryLost\", false);\n\n    msg.payload =\n        `${formatTime(now)} | ✅ Telemetry đã phục hồi: ` +\n        `nhận lại dữ liệu từ ESP32`;\n\n    return msg;\n}\n\n// 4. Telemetry vẫn bình thường thì không phát cảnh báo\nreturn null;",
+    "func": "const now = Date.now();\n\nfunction formatTime(ms) {\n    return new Date(ms).toLocaleString(\"vi-VN\", {\n        timeZone: \"Asia/Ho_Chi_Minh\",\n        hour12: false\n    });\n}\n\n// 1. Watchdog thông báo mất telemetry sau 30 giây\nif (msg.payload === \"Mất telemetry\") {\n    if (context.get(\"telemetryLost\") === true) {\n        return null;\n    }\n\n    context.set(\"telemetryLost\", true);\n    msg.appWatchdog = { active: true };\n\n    const lastTime = context.get(\"lastTelemetryAt\");\n\n    msg.payload =\n        `${formatTime(now)} | ⚠ Mất telemetry: ` +\n        (lastTime ? \"không nhận dữ liệu trong 30 giây\" : \"chưa nhận dữ liệu đầu tiên trong 30 giây\") +\n        (lastTime\n            ? ` | Mẫu cuối: ${formatTime(lastTime)}`\n            : \"\");\n\n    return msg;\n}\n\n// 2. Ghi nhận telemetry mới từ MQTT\nif (msg.topic !== env.get(\"MQTT_TELEMETRY_TOPIC\")) {\n    return null;\n}\n\ncontext.set(\"lastTelemetryAt\", now);\n\n// 3. Nếu trước đó bị mất telemetry, thông báo phục hồi\nif (context.get(\"telemetryLost\") === true) {\n    context.set(\"telemetryLost\", false);\n    msg.appWatchdog = { active: false };\n\n    msg.payload =\n        `${formatTime(now)} | ✅ Telemetry đã phục hồi: ` +\n        `nhận lại dữ liệu từ ESP32`;\n\n    return msg;\n}\n\n// 4. Telemetry vẫn bình thường thì không phát cảnh báo\nreturn null;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -1565,7 +1567,8 @@
     "wires": [
       [
         "12e65d090b6d219c",
-        "f37d26be15c97e82"
+        "f37d26be15c97e82",
+        "02d0000000000002"
       ]
     ]
   },
@@ -1871,7 +1874,7 @@
     "type": "function",
     "z": "1704257105cf8767",
     "name": "Kiểm tra telemetry",
-    "func": "if (msg.topic !== env.get(\"MQTT_TELEMETRY_TOPIC\")) return [null, null];\nlet p = msg.payload;\nif (msg.retain === true || msg.retain === \"true\") return [null, null];\nif (typeof p === \"string\") {\n    try { p = JSON.parse(p); } catch (_) { return [null, { topic: \"control/invalid-telemetry\", payload: \"⚠ JSON telemetry không hợp lệ\" }]; }\n}\nif (!p || typeof p !== \"object\" || Array.isArray(p) ||\n    typeof p.temperature !== \"number\" || !Number.isFinite(p.temperature) ||\n    p.temperature < -40 || p.temperature > 80 ||\n    typeof p.humidity !== \"number\" || !Number.isFinite(p.humidity) ||\n    p.humidity < 0 || p.humidity > 100 ||\n    !Number.isInteger(p.ldr) || p.ldr < 0 || p.ldr > 4095 ||\n    ![\"HIGH\", \"LOW\"].includes(p.pir) ||\n    typeof p.sessionId !== \"string\" || !/^[A-Za-z0-9_-]{1,64}$/.test(p.sessionId) ||\n    !Number.isSafeInteger(p.revision) || p.revision < 0) {\n    return [null, { topic: \"control/invalid-telemetry\", payload: \"⚠ Telemetry không hợp lệ\" }];\n}\nmsg.payload = { temperature: p.temperature, humidity: p.humidity, ldr: p.ldr, pir: p.pir, sessionId: p.sessionId, revision: p.revision };\nreturn [msg, null];",
+    "func": "if (msg.topic !== env.get(\"MQTT_TELEMETRY_TOPIC\")) return [null, null];\nlet p = msg.payload;\nif (msg.retain === true || msg.retain === \"true\") return [null, null];\nif (typeof p === \"string\") {\n    try { p = JSON.parse(p); } catch (_) { return [null, { topic: \"control/invalid-telemetry\", payload: \"⚠ JSON telemetry không hợp lệ\" }]; }\n}\nconst retiredSessions = flow.get(\"retiredDeviceSessions\") || [];\nif (p && typeof p === \"object\" && retiredSessions.includes(p.sessionId)) return [null, null];\nif (!p || typeof p !== \"object\" || Array.isArray(p) ||\n    typeof p.temperature !== \"number\" || !Number.isFinite(p.temperature) ||\n    p.temperature < -40 || p.temperature > 80 ||\n    typeof p.humidity !== \"number\" || !Number.isFinite(p.humidity) ||\n    p.humidity < 0 || p.humidity > 100 ||\n    !Number.isInteger(p.ldr) || p.ldr < 0 || p.ldr > 4095 ||\n    ![\"HIGH\", \"LOW\"].includes(p.pir) ||\n    typeof p.sessionId !== \"string\" || !/^[A-Za-z0-9_-]{1,64}$/.test(p.sessionId) ||\n    !Number.isSafeInteger(p.revision) || p.revision < 0) {\n    if (p && typeof p === \"object\" && typeof p.sessionId === \"string\" &&\n        p.sessionId !== flow.get(\"verifiedDeviceSession\")) return [null, null];\n    return [null, { topic: \"control/invalid-telemetry\", payload: \"⚠ Telemetry không hợp lệ\" }];\n}\nmsg.payload = { temperature: p.temperature, humidity: p.humidity, ldr: p.ldr, pir: p.pir, sessionId: p.sessionId, revision: p.revision };\nreturn [msg, null];",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -1882,22 +1885,14 @@
     "y": 320,
     "wires": [
       [
-        "a0fcd960a92cac14",
-        "7b5e4ab2c5149390",
-        "d7797fc5673ecb0a",
-        "e404f6b4d5825d53",
-        "9a6f1ef95162a6a5",
-        "0b229f9abab1f23c",
-        "dc3da96aa0bcbf09",
-        "9195a8de1334a17d",
-        "ac45bfe18028080e",
-        "67df5960b937c0cb",
-        "0200000000000004"
+        "0200000000000004",
+        "02d0000000000001"
       ],
       [
         "12e65d090b6d219c",
         "f37d26be15c97e82",
-        "df0d60a617943a88"
+        "df0d60a617943a88",
+        "02d000000000000a"
       ]
     ]
   },
@@ -2014,7 +2009,7 @@
     "type": "function",
     "z": "1704257105cf8767",
     "name": "Chuẩn hóa kết nối MQTT",
-    "func": "return { topic: \"control/mqtt\", payload: msg.status && msg.status.text === \"connected\" ? \"connected\" : \"disconnected\" };",
+    "func": "const status = msg.status || {};\nconst text = String(status.text || \"\");\nconst connected = status.fill === \"green\" &&\n    (text === \"connected\" || text.endsWith(\".connected\"));\nreturn { topic: \"control/mqtt\", payload: connected ? \"connected\" : \"disconnected\" };",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -2025,7 +2020,191 @@
     "y": 840,
     "wires": [
       [
-        "df0d60a617943a88"
+        "df0d60a617943a88",
+        "02d0000000000002"
+      ]
+    ]
+  },
+  {
+    "id": "02d0000000000001",
+    "type": "function",
+    "z": "1704257105cf8767",
+    "name": "Chỉ telemetry phiên đã xác minh",
+    "func": "if (!msg.payload || msg.payload.sessionId !== flow.get(\"verifiedDeviceSession\")) return null;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 570,
+    "y": 180,
+    "wires": [
+      [
+        "a0fcd960a92cac14",
+        "7b5e4ab2c5149390",
+        "d7797fc5673ecb0a",
+        "e404f6b4d5825d53",
+        "9a6f1ef95162a6a5",
+        "0b229f9abab1f23c",
+        "dc3da96aa0bcbf09",
+        "9195a8de1334a17d",
+        "ac45bfe18028080e",
+        "67df5960b937c0cb",
+        "02d0000000000002"
+      ]
+    ]
+  },
+  {
+    "id": "02d0000000000002",
+    "type": "function",
+    "z": "1704257105cf8767",
+    "name": "Dữ liệu ứng dụng thống nhất",
+    "func": "const state = global.get(\"systemState\");\nif (!state) { node.warn(\"Chưa khởi tạo dữ liệu ứng dụng\"); return null; }\nlet kind;\nif (msg.appWatchdog) kind = \"watchdog\";\nelse if (msg.topic === env.get(\"MQTT_TELEMETRY_TOPIC\")) kind = \"telemetry\";\nelse if (msg.topic === \"control/mqtt\") kind = \"connection\";\nelse if (msg.topic === \"system/invalid-telemetry\") kind = \"invalid_telemetry\";\nelse if (msg.topic === \"control/mode\" && typeof msg.payload === \"string\") kind = \"mode\";\nelse kind = \"control\";\nconst records = state.ingest(kind, msg.appWatchdog || msg.payload);\nconst logDir = env.get(\"SMART_HOME_LOG_DIR\");\nconst writes = logDir ? records.map(item => ({\n    filename: logDir.replace(/[\\\\/]$/, \"\") + \"/v2_\" + item.group + \"_history.jsonl\",\n    payload: JSON.stringify(item.record)\n})) : [];\nreturn [writes.length ? writes : null, { topic: \"smart-home/snapshot\", payload: state.snapshot() }];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1650,
+    "y": 900,
+    "wires": [
+      [
+        "02d0000000000003"
+      ],
+      [
+        "02d0000000000004"
+      ]
+    ]
+  },
+  {
+    "id": "02d0000000000003",
+    "type": "file",
+    "z": "1704257105cf8767",
+    "name": "Lưu lịch sử chuẩn v2",
+    "filename": "filename",
+    "filenameType": "msg",
+    "appendNewline": true,
+    "createDir": true,
+    "overwriteFile": "false",
+    "encoding": "utf8",
+    "x": 1900,
+    "y": 880,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "02d0000000000004",
+    "type": "link out",
+    "z": "1704257105cf8767",
+    "name": "Cập nhật snapshot",
+    "mode": "link",
+    "links": [],
+    "x": 1850,
+    "y": 930,
+    "wires": []
+  },
+  {
+    "id": "02d0000000000005",
+    "type": "function",
+    "z": "1704257105cf8767",
+    "name": "Truy xuất dữ liệu ứng dụng",
+    "func": "const state = global.get(\"systemState\");\ntry {\n    const route = msg.req.path;\n    if (route.endsWith(\"/snapshot\")) msg.payload = state.snapshot();\n    else if (route.endsWith(\"/statistics\")) msg.payload = state.statistics();\n    else if (route.endsWith(\"/history\")) {\n        const q = msg.req.query || {};\n        msg.payload = state.recent({ group: q.group, from: q.from, to: q.to, limit: q.limit });\n    } else { msg.statusCode = 404; msg.payload = { error: \"Không tìm thấy dữ liệu\" }; }\n} catch (err) {\n    msg.statusCode = 400;\n    msg.payload = { error: err.message };\n}\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1450,
+    "y": 1000,
+    "wires": [
+      [
+        "02d0000000000009"
+      ]
+    ]
+  },
+  {
+    "id": "02d0000000000006",
+    "type": "http in",
+    "z": "1704257105cf8767",
+    "name": "/smart-home/data/snapshot",
+    "url": "/smart-home/data/snapshot",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 1050,
+    "y": 960,
+    "wires": [
+      [
+        "02d0000000000005"
+      ]
+    ]
+  },
+  {
+    "id": "02d0000000000007",
+    "type": "http in",
+    "z": "1704257105cf8767",
+    "name": "/smart-home/data/statistics",
+    "url": "/smart-home/data/statistics",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 1050,
+    "y": 1000,
+    "wires": [
+      [
+        "02d0000000000005"
+      ]
+    ]
+  },
+  {
+    "id": "02d0000000000008",
+    "type": "http in",
+    "z": "1704257105cf8767",
+    "name": "/smart-home/data/history",
+    "url": "/smart-home/data/history",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 1050,
+    "y": 1040,
+    "wires": [
+      [
+        "02d0000000000005"
+      ]
+    ]
+  },
+  {
+    "id": "02d0000000000009",
+    "type": "http response",
+    "z": "1704257105cf8767",
+    "name": "Trả dữ liệu ứng dụng",
+    "statusCode": "",
+    "headers": {},
+    "x": 1700,
+    "y": 1000,
+    "wires": []
+  },
+  {
+    "id": "02d000000000000a",
+    "type": "function",
+    "z": "1704257105cf8767",
+    "name": "Cảnh báo dữ liệu không hợp lệ",
+    "func": "return { topic: \"system/invalid-telemetry\", payload: msg.payload };",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 840,
+    "y": 170,
+    "wires": [
+      [
+        "02d0000000000002"
       ]
     ]
   }

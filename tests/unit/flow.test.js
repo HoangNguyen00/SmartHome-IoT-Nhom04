@@ -59,6 +59,7 @@ function runFunction(functionNode, msg, options = {}) {
   const context = options.context || store();
   const flowContext = options.flow || store();
   const sent = [];
+  const created = [];
   const timers = [];
   const clock = options.clock;
   if (functionNode.name === "Automation + State - Week 08" && context.get("automation") &&
@@ -75,7 +76,10 @@ function runFunction(functionNode, msg, options = {}) {
   const runtimeNode = {
     warn: () => {},
     status: () => {},
-    send: (messages) => sent.push(messages)
+    send: (messages) => {
+      if (messages?.[1]?.payload?.event === "command_created") created.push(messages);
+      else sent.push(messages);
+    }
   };
   const fakeSetTimeout = (callback, delay) => {
     if (clock) return clock.setTimeout(callback, delay);
@@ -97,7 +101,7 @@ function runFunction(functionNode, msg, options = {}) {
   } finally {
     Date.now = originalNow;
   }
-  return { result, context, flow: flowContext, sent, timers: clock ? clock.timers : timers, clock };
+  return { result, context, flow: flowContext, sent, created, timers: clock ? clock.timers : timers, clock };
 }
 
 function automationState(overrides = {}) {
@@ -175,13 +179,23 @@ test("broker và topic MQTT dùng biến cấu hình chung", () => {
     "${MQTT_COMMAND_TOPIC}");
 });
 
+test("trạng thái broker nhận cả nhãn đã dịch và khóa trạng thái Node-RED", () => {
+  const normalizer = find("Chuẩn hóa kết nối MQTT");
+  for (const text of ["connected", "node-red:common.status.connected"])
+    assert.equal(runFunction(normalizer, { status: { fill: "green", text } }).result.payload, "connected");
+  for (const text of ["disconnected", "node-red:common.status.disconnected"])
+    assert.equal(runFunction(normalizer, { status: { fill: "red", text } }).result.payload, "disconnected");
+});
+
 test("chỉ AUTO gate đưa telemetry vào state machine", () => {
   const telemetry = find("Telemetry");
   const validator = find("Kiểm tra telemetry");
+  const verified = find("Chỉ telemetry phiên đã xác minh");
   const gate = find("AUTO / MANUAL Gate");
   const automation = find("Automation + State - Week 08");
   assert.deepEqual(telemetry.wires[0], [validator.id]);
-  assert.ok(validator.wires[0].includes(gate.id));
+  assert.ok(validator.wires[0].includes(verified.id));
+  assert.ok(verified.wires[0].includes(gate.id));
   assert.ok(gate.wires[0].includes(automation.id));
   assert.ok(!telemetry.wires[0].includes(automation.id));
   const mqttOut = find("Command");
@@ -228,6 +242,9 @@ test("AUTO giữ BR1 6 giây và phát command khi điều kiện đã ổn đ�
   };
 
   const first = runFunction(automation, telemetry, { context });
+  assert.equal(first.created.length, 1);
+  assert.equal(first.created[0][1].payload.event, "command_created");
+  assert.equal(first.created[0][1].payload.commandId, first.result[0][0].payload.commandId);
   assert.deepEqual(commands(first.result), [{ device: "ac", command: "ON" }]);
   const state = context.get("automation");
   state.lightCandidateSince = Date.now() - 7000;
@@ -794,6 +811,25 @@ test("MANUAL không phát khi telemetry phiên đã quá hạn 30 giây", () => 
   assert.equal(manual.result[0], null);
   assert.equal(context.get("commandTracker").verified, false);
   assert.equal(manual.sent.at(-1)[1].payload.reason, "device_unverified");
+});
+
+test("MANUAL timeout rồi AUTO đánh giá telemetry mới bằng command AUTO mới", () => {
+  const automation = find("Automation + State - Week 08");
+  const clock = fakeClock();
+  const context = store({ automation: automationState() });
+  const flowContext = store({ controlMode: "MANUAL" });
+  const options = { context, clock, flow: flowContext };
+  const old = runFunction(automation, { topic: "control/manual",
+    payload: { device: "ac", command: "ON" } }, options).result[0][0].payload;
+  clock.tick(10000);
+  flowContext.set("controlMode", "AUTO");
+  runFunction(automation, { topic: "control/mode", payload: "AUTO" }, options);
+  const next = runFunction(automation, telemetry({ temperature: 31 }), options);
+  assert.equal(next.result[0][0].payload.device, "ac");
+  assert.equal(next.result[0][0].payload.command, "ON");
+  assert.notEqual(next.result[0][0].payload.commandId, old.commandId);
+  assert.equal(next.created[0][1].payload.source, "automation");
+  assert.equal(next.created[0][1].payload.recovery, false);
 });
 
 test("telemetry retained, thiếu trường và ngoài phạm vi không sinh command", () => {

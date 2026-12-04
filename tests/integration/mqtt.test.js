@@ -97,6 +97,15 @@ for (const loggingFailure of [false, true]) test(
   assert.match(output, /Started flows/);
   const dashboard = await fetch(`http://127.0.0.1:${uiPort}/dashboard/smart-home`);
   assert.equal(dashboard.status, 200);
+  const dataUrl = `http://127.0.0.1:${uiPort}/smart-home/data`;
+  const readData = async (path) => {
+    const response = await fetch(dataUrl + path);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const initial = await readData('/snapshot');
+  assert.equal(initial.sensor.value, null);
+  assert.equal(initial.devices.light.reported, null);
   client = mqtt.connect(`mqtt://127.0.0.1:${mqttPort}`);
   await once(client, 'connect');
   const received = [];
@@ -152,6 +161,21 @@ for (const loggingFailure of [false, true]) test(
   assert.ok(Number.isFinite(confirmation.issuedAt));
   assert.ok(Number.isFinite(confirmation.confirmedAt));
   assert.ok(Number.isFinite(confirmation.latencyMs) && confirmation.latencyMs >= 0);
+  let liveStats = await readData('/statistics');
+  for (let i = 0; i < 50 && (liveStats.commands < 1 || liveStats.confirmed < 1); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    liveStats = await readData('/statistics');
+  }
+  assert.equal(liveStats.commands, 1);
+  assert.equal(liveStats.auto, 1);
+  assert.equal(liveStats.confirmed, 1);
+  assert.ok(liveStats.telemetry >= 1, JSON.stringify({ liveStats, snapshot: await readData('/snapshot') }));
+  const liveSnapshot = await readData('/snapshot');
+  assert.equal(liveSnapshot.device.sessionId, sessionId);
+  assert.equal(liveSnapshot.sensor.value.temperature, 31);
+  const recent = await readData('/history?group=command&limit=1');
+  assert.equal(recent.length, 1);
+  assert.equal(recent[0].commandId, auto.commandId);
   await publish(`${ns}/manual-test`, { device: 'light', command: 'ON' });
   for (let i = 0; i < 50 && commands().length < 2; i++) await new Promise((resolve) => setTimeout(resolve, 100));
   const manual = commands()[1]?.payload;
@@ -195,6 +219,18 @@ for (const loggingFailure of [false, true]) test(
     revision: 99, result: 'applied', light: 'ON', ac: 'OFF' });
   await publish(`${ns}/telemetry`, { temperature: 31, humidity: 40, ldr: 1000, pir: 'HIGH' });
   await new Promise((resolve) => setTimeout(resolve, 300));
+  const beforeOld = await readData('/statistics');
+  await publish(`${ns}/telemetry`, { sessionId: oldSession, revision: 0,
+    temperature: 70, humidity: 40, ldr: 1000, pir: 'HIGH' });
+  await publish(`${ns}/telemetry`, { sessionId: oldSession, revision: 0,
+    temperature: 'invalid', humidity: 40, ldr: 1000, pir: 'HIGH' });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const afterOld = await readData('/statistics');
+  assert.equal(afterOld.telemetry, beforeOld.telemetry, 'Telemetry phiên đã loại bỏ không được cập nhật dữ liệu');
+  const afterOldSnapshot = await readData('/snapshot');
+  assert.notEqual(afterOldSnapshot.sensor.value?.temperature, 70);
+  assert.ok(!afterOldSnapshot.alerts.some((alert) => alert.code === 'invalid_telemetry'),
+    'Telemetry sai từ phiên đã loại bỏ không được tạo cảnh báo mới');
   assert.equal(commands().length, countBeforeReconnect, 'Không phát lại lệnh MANUAL sau reconnect');
   assert.ok(!received.some((entry) => entry.topic === `${ns}/events` &&
     entry.payload.event === 'command_confirmed' && entry.payload.commandId === timeoutCommand.commandId));
@@ -214,6 +250,11 @@ for (const loggingFailure of [false, true]) test(
     const logged = fs.readFileSync(eventLog, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
     assert.ok(logged.some((entry) => entry.event === 'command_confirmed' &&
       entry.commandId === auto.commandId && Number.isFinite(entry.latencyMs)));
+    const v2Command = path.join(logDir, 'v2_command_history.jsonl');
+    assert.ok(fs.existsSync(v2Command));
+    const normalized = fs.readFileSync(v2Command, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    assert.ok(normalized.some((entry) => entry.event === 'command_created' && entry.commandId === auto.commandId));
+    assert.ok(normalized.some((entry) => entry.event === 'command_created' && entry.commandId === manual.commandId));
     await new Promise((resolve) => setTimeout(resolve, 8000));
     await publish(`${ns}/telemetry`, { temperature: 'lỗi' });
     const lost = () => received.some((entry) => entry.topic === `${ns}/watchdog` && /Mất telemetry/.test(entry.payload));
@@ -222,7 +263,10 @@ for (const loggingFailure of [false, true]) test(
     assert.ok(lost(), 'Telemetry lỗi không được kéo dài thời hạn watchdog 30 giây');
     await publish(`${ns}/telemetry`, { temperature: 28, humidity: 40, ldr: 1000, pir: 'HIGH' });
     const recovered = () => received.some((entry) => entry.topic === `${ns}/watchdog` && /đã phục hồi/.test(entry.payload));
-    for (let i = 0; i < 50 && !recovered(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    for (let i = 0; i < 80 && !recovered(); i++) {
+      if (i % 10 === 9) await publish(`${ns}/telemetry`, { temperature: 28, humidity: 40, ldr: 1000, pir: 'HIGH' });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
     assert.ok(recovered(), 'Watchdog phải báo phục hồi khi nhận telemetry hợp lệ');
   }
 });

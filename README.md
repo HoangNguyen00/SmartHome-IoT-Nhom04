@@ -7,6 +7,7 @@
 - Hiển thị cảm biến, chế độ, trạng thái thiết bị và cảnh báo; điều khiển `light` và `ac`.
 - AUTO theo PIR, LDR và nhiệt độ, có BR1 6 giây, BR2 10 giây và hysteresis máy lạnh; MANUAL gửi lệnh qua cùng bộ quản lý trạng thái.
 - Theo dõi trạng thái thực tế, lệnh chờ xác nhận, timeout và mất telemetry.
+- Snapshot, lịch sử JSONL và thống kê vận hành; xem [mô hình dữ liệu](docs/data-model.md) để truy xuất và hiểu giới hạn.
 
 ## Kiến trúc và công nghệ
 
@@ -59,7 +60,7 @@ Mở Node-RED tại `http://localhost:1880`, Dashboard tại `http://localhost:1
 
 ## Tài liệu và giới hạn
 
-- [Kiến trúc](docs/architecture.md), [phần cứng](docs/hardware.md), [giao thức MQTT](docs/mqtt-protocol.md), [phát triển và kiểm thử](docs/development.md).
+- [Kiến trúc](docs/architecture.md), [phần cứng](docs/hardware.md), [giao thức MQTT](docs/mqtt-protocol.md), [mô hình dữ liệu](docs/data-model.md), [phát triển và kiểm thử](docs/development.md).
 - Test tự động không thay thế kiểm thử thực tế Wokwi–MQTT–Dashboard. Điều khiển giọng nói, mô hình phòng 2.5D và Dashboard tùy chỉnh chưa được triển khai trong giai đoạn này.
 - Broker công khai không phù hợp để gửi dữ liệu nhạy cảm. Project là đồ án môn học, chưa phải hệ thống thương mại.
 

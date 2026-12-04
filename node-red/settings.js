@@ -15,5 +15,8 @@ module.exports = {
   uiPort: process.env.PORT || 1880,
   editorTheme: { projects: { enabled: false } },
   functionExternalModules: true,
-  functionGlobalContext: { CommandTracker: require("./lib/command-tracker").CommandTracker }
+  functionGlobalContext: {
+    CommandTracker: require("./lib/command-tracker").CommandTracker,
+    systemState: new (require("./lib/system-state").SystemState)()
+  }
 };
